@@ -25,7 +25,7 @@ function hero(m) {
     <section class="hero">
       <span class="hero__label">Remaining</span>
       <span class="hero__value">${formatMoney(m.remaining)}</span>
-      <dl class="hero__stats">
+      <dl class="hero__stats hero__stats--ends">
         <div><dt>Opening</dt><dd class="num">${formatMoney(m.opening.total)}</dd></div>
         <div><dt>Expenses</dt><dd class="num">${formatMoney(m.spent)}</dd></div>
       </dl>
@@ -55,7 +55,7 @@ function accountsCard(m) {
       <span class="row__name">${esc(a.account.name)}</span>
       <span class="row__end">
         ${money(a.closing, { cls: "row__value" })}
-        ${a.delta !== 0 ? money(a.delta, { signed: true, tone: true, cls: "row__delta" }) : ""}
+        <span class="row__delta">Opening ${money(a.opening)}</span>
       </span>
     </div>`).join("");
   const unassigned = m.unassigned !== 0
@@ -100,6 +100,13 @@ function categoryRow(state, row, total, ui) {
 }
 
 function expensesCard(state, m, ui) {
+  const open = ui.expensesOpen;
+  const total = `
+    <button class="card__total${open ? " is-open" : ""}" data-action="toggle-expenses" aria-expanded="${open}">
+      <span>Total so far</span>
+      <span class="card__total-end">${money(m.variable)}<span class="cat__chev">${icon("chevron-down", { size: 18 })}</span></span>
+    </button>`;
+  if (!open) return card({ title: "Expenses", cls: "card--folded", body: total });
   const rows = m.byCategory.map((row) => categoryRow(state, row, m.variable, ui)).join("");
   const toggle = `
     <button class="switch${ui.detailed ? " is-on" : ""}" data-action="toggle-detailed" role="switch" aria-checked="${ui.detailed}">
@@ -109,7 +116,7 @@ function expensesCard(state, m, ui) {
     title: "Expenses",
     aside: toggle,
     body: `
-      <div class="card__total"><span>Total so far</span>${money(m.variable)}</div>
+      ${total}
       <div class="cats">${rows || emptyRow("This month has no categories yet.")}</div>
       <button class="link-btn link-btn--row" data-action="edit-categories">${icon("sliders-horizontal", { size: 16 })}<span>Edit this month's categories</span></button>`,
   });
@@ -272,6 +279,7 @@ export const actions = {
   "next-month": () => setUI({ monthKey: addMonths(getUI().monthKey, 1), expanded: [] }),
   "this-month": () => setUI({ monthKey: currentMonthKey(), expanded: [] }),
   "toggle-detailed": () => setUI({ detailed: !getUI().detailed, expanded: [] }),
+  "toggle-expenses": () => setUI({ expensesOpen: !getUI().expensesOpen }),
   "toggle-category": (el) => toggleExpanded(el.dataset.id),
   "edit-opening": () => openOpeningSheet(getUI().monthKey),
   "edit-categories": () => openCategoriesSheet(getUI().monthKey),

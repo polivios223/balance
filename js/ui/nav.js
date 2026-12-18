@@ -12,6 +12,7 @@ let ui = {
   year: yearOf(monthKeyOf(today)),
   fixedYear: yearOf(monthKeyOf(today)),
   detailed: false,
+  expensesOpen: false,
   expanded: [],
   chartMonth: null,
 };
@@ -20,7 +21,11 @@ let onChange = () => {};
 
 export function initNav(rerender) {
   onChange = rerender;
-  ui = { ...ui, detailed: getPref("detailed", false) === true };
+  ui = {
+    ...ui,
+    detailed: getPref("detailed", false) === true,
+    expensesOpen: getPref("expensesOpen", false) === true,
+  };
 }
 
 export const getUI = () => ui;
@@ -28,6 +33,7 @@ export const getUI = () => ui;
 export function setUI(patch) {
   ui = { ...ui, ...patch };
   if ("detailed" in patch) setPref("detailed", ui.detailed);
+  if ("expensesOpen" in patch) setPref("expensesOpen", ui.expensesOpen);
   onChange();
 }
 

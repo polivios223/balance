@@ -14,7 +14,7 @@ import { setUI } from "../ui/nav.js";
 import { badge, card, chip, formError } from "../ui/parts.js";
 import { closeAllSheets, closeSheet, confirmSheet, openSheet, refreshSheet } from "../ui/sheet.js";
 
-export const APP_VERSION = "1.2.1";
+export const APP_VERSION = "1.3.0";
 
 function listRows(items, action, { showArchived = false } = {}) {
   return items.map((item) => `

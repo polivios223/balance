@@ -2,7 +2,7 @@
 // from the cache first and refreshed in the background, so the app opens
 // instantly and without a connection. No user data ever passes through here.
 
-const VERSION = "balance-1.2.1";
+const VERSION = "balance-1.3.0";
 const SHELL = [
   "./",
   "index.html",

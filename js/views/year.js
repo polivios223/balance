@@ -10,23 +10,6 @@ import { badge, card, emptyRow, money, switcher } from "../ui/parts.js";
 
 const toEuros = (cents) => cents / 100;
 
-function hero(y) {
-  const basis = y.averageBasis
-    ? `Average month ${formatWholeEuros(y.averageVariable)} × 12 + fixed ${formatWholeEuros(y.fixed.annual)}`
-    : "Add a month of expenses to see an estimate.";
-  return `
-    <section class="hero">
-      <span class="hero__label">Money I need per year, estimated</span>
-      <span class="hero__value">${formatWholeEuros(y.annualNeed)}</span>
-      <span class="hero__note">${esc(basis)}</span>
-      <dl class="hero__stats">
-        <div><dt>Income</dt><dd class="num">${formatWholeEuros(y.income)}</dd></div>
-        <div><dt>Paid by me</dt><dd class="num">${formatWholeEuros(y.paidByMe)}</dd></div>
-        <div><dt>Saved</dt><dd class="num ${y.saved >= 0 ? "pos" : "neg"}">${formatWholeEuros(y.saved)}</dd></div>
-      </dl>
-    </section>`;
-}
-
 function tile(label, value, note) {
   return `
     <div class="tile">
@@ -37,13 +20,13 @@ function tile(label, value, note) {
 }
 
 function tiles(y) {
-  const months = `${y.activeCount} ${y.activeCount === 1 ? "month" : "months"}`;
+  const months = `${y.activeCount} ${y.activeCount === 1 ? "month" : "months"} logged`;
   return `
     <div class="tiles">
-      ${tile("Total cost so far", formatWholeEuros(y.totalCost), `${months}, whoever paid`)}
-      ${tile("Covered by parents", formatWholeEuros(y.parentsCovered), "Fixed expenses")}
-      ${tile("Everyday expenses", formatWholeEuros(y.variable), `${months} logged`)}
-      ${tile("Fixed expenses", formatWholeEuros(y.fixed.annual), `${formatWholeEuros(y.fixed.monthly)} a month`)}
+      ${tile("Total income", formatWholeEuros(y.income), months)}
+      ${tile("Total expenses", formatWholeEuros(y.expensesLogged), "Fixed expenses included")}
+      ${tile("Paid by me", formatWholeEuros(y.paidByMe), "Everyday and fixed")}
+      ${tile("Paid by parents", formatWholeEuros(y.parentsCovered), "Fixed expenses")}
     </div>`;
 }
 
@@ -151,7 +134,6 @@ export function render() {
   const selected = y.months.some((m) => m.key === ui.chartMonth) ? ui.chartMonth : active[active.length - 1].key;
   return `
     ${head}
-    ${hero(y)}
     ${tiles(y)}
     ${flowChart(y, selected)}
     ${balanceChart(y, selected)}

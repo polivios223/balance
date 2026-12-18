@@ -265,6 +265,7 @@ export function yearSummary(state, year, currentKey = null) {
     byCategory,
     fixed,
     parentsCovered: fixed.paidParents,
+    expensesLogged: paidByMe + fixed.paidParents,
     averageVariable,
     averageBasis: basis.length,
     annualNeed: averageVariable * 12 + fixed.annual,
