@@ -1,0 +1,66 @@
+// Offline support. The app shell is cached on install; requests are answered
+// from the cache first and refreshed in the background, so the app opens
+// instantly and without a connection. No user data ever passes through here.
+
+const VERSION = "balance-1.2.1";
+const SHELL = [
+  "./",
+  "index.html",
+  "manifest.webmanifest",
+  "css/tokens.css",
+  "css/base.css",
+  "css/components.css",
+  "css/views.css",
+  "js/main.js",
+  "js/store.js",
+  "js/model.js",
+  "js/calc.js",
+  "js/format.js",
+  "js/icons.js",
+  "js/backup.js",
+  "js/xlsx.js",
+  "js/export-excel.js",
+  "js/ui/dom.js",
+  "js/ui/nav.js",
+  "js/ui/parts.js",
+  "js/ui/sheet.js",
+  "js/ui/chart.js",
+  "js/sheets/entry.js",
+  "js/sheets/item-editor.js",
+  "js/sheets/month-sheets.js",
+  "js/views/month.js",
+  "js/views/year.js",
+  "js/views/fixed.js",
+  "js/views/settings.js",
+  "js/views/welcome.js",
+  "icons/icon-192.png",
+  "icons/icon-512.png",
+  "icons/apple-touch-icon.png",
+];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(caches.open(VERSION).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((key) => key !== VERSION).map((key) => caches.delete(key))))
+      .then(() => self.clients.claim()));
+});
+
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
+  event.respondWith(
+    caches.open(VERSION).then(async (cache) => {
+      const cached = await cache.match(request, { ignoreSearch: true });
+      const refresh = fetch(request)
+        .then((response) => {
+          if (response.ok) cache.put(request, response.clone());
+          return response;
+        })
+        .catch(() => cached);
+      return cached || refresh;
+    }));
+});

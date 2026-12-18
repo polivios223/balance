@@ -1,0 +1,77 @@
+/* Design tokens. Dark only, by design: flat black, neutral greys, one quiet accent. */
+:root {
+  color-scheme: dark;
+
+  /* surfaces */
+  --bg: #000000;
+  --surface: #1c1c1e;
+  --surface-2: #2c2c2e;
+  --surface-3: #3a3a3c;
+  --line: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.16);
+
+  /* ink */
+  --text: #ffffff;
+  --text-2: #a1a1a8;
+  --text-3: #7d7d84;
+
+  /* actions and meaning */
+  --primary: #ffffff;
+  --primary-ink: #000000;
+  --accent: #4c9dff;
+  --on: #30d158;
+  --positive: #3ed364;
+  --negative: #ff6b62;
+  --danger: #ff453a;
+
+  /* categorical hues for data and icons (validated dark steps, fixed order) */
+  --c1: #338ced;
+  --c2: #e76624;
+  --c3: #00a888;
+  --c4: #d28e05;
+  --c5: #e24d8b;
+  --c6: #0aac23;
+  --c7: #9887ef;
+  --c8: #eb6263;
+
+  /* chart chrome */
+  --grid: #2c2c2e;
+  --axis: #48484a;
+
+  /* shape */
+  --r-sm: 12px;
+  --r-md: 16px;
+  --r-lg: 22px;
+  --r-xl: 28px;
+  --tap: 44px;
+
+  /* type */
+  --font: system-ui, -apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.8125rem;
+  --fs-md: 0.9375rem;
+  --fs-lg: 1.0625rem;
+  --fs-xl: 1.375rem;
+  --fs-title: 2.125rem;
+  --fs-hero: 2.75rem;
+
+  /* layout */
+  --page-max: 520px;
+  --gutter: 16px;
+  --tabbar-h: 64px;
+  --tabbar-gap: 10px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+
+  --ease: cubic-bezier(0.22, 0.8, 0.26, 1);
+}
+
+/* tint helpers: an entity's colour, used for its icon and its bar */
+.tint-c1 { --tint: var(--c1); }
+.tint-c2 { --tint: var(--c2); }
+.tint-c3 { --tint: var(--c3); }
+.tint-c4 { --tint: var(--c4); }
+.tint-c5 { --tint: var(--c5); }
+.tint-c6 { --tint: var(--c6); }
+.tint-c7 { --tint: var(--c7); }
+.tint-c8 { --tint: var(--c8); }

@@ -1,0 +1,46 @@
+// What the user is currently looking at (tab, month, year, what is expanded).
+// Kept apart from the saved data; only "detailed" is remembered between visits.
+
+import { monthKeyOf, todayISO, yearOf } from "../format.js";
+import { getPref, setPref } from "../store.js";
+
+const today = todayISO();
+
+let ui = {
+  tab: "month",
+  monthKey: monthKeyOf(today),
+  year: yearOf(monthKeyOf(today)),
+  fixedYear: yearOf(monthKeyOf(today)),
+  detailed: false,
+  expanded: [],
+  chartMonth: null,
+};
+
+let onChange = () => {};
+
+export function initNav(rerender) {
+  onChange = rerender;
+  ui = { ...ui, detailed: getPref("detailed", false) === true };
+}
+
+export const getUI = () => ui;
+
+export function setUI(patch) {
+  ui = { ...ui, ...patch };
+  if ("detailed" in patch) setPref("detailed", ui.detailed);
+  onChange();
+}
+
+export function currentMonthKey() {
+  return monthKeyOf(todayISO());
+}
+
+export function toggleExpanded(id) {
+  const expanded = ui.expanded.includes(id) ? ui.expanded.filter((x) => x !== id) : [...ui.expanded, id];
+  setUI({ expanded });
+}
+
+export function goToMonth(monthKey) {
+  setUI({ tab: "month", monthKey, expanded: [] });
+  window.scrollTo(0, 0);
+}

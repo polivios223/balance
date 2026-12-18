@@ -1,0 +1,122 @@
+// Bottom sheets. A small stack: opening a sheet from a sheet covers the first,
+// and closing it brings the first back, re-rendered with fresh data.
+
+import { icon } from "../icons.js";
+import { applyDynamicStyles, esc } from "./dom.js";
+
+const stack = [];
+let root = null;
+
+function ensureRoot() {
+  if (root) return root;
+  root = document.getElementById("sheet-root");
+  root.addEventListener("click", (event) => {
+    const top = stack[stack.length - 1];
+    if (!top) return;
+    if (event.target.classList.contains("sheet-backdrop")) {
+      if (top.dismissible !== false) closeSheet();
+      return;
+    }
+    const target = event.target.closest("[data-action]");
+    if (!target || target.disabled) return;
+    const name = target.dataset.action;
+    if (name === "sheet-close") closeSheet();
+    else top.actions?.[name]?.(target, event);
+  });
+  root.addEventListener("input", (event) => stack[stack.length - 1]?.onInput?.(event.target, event));
+  root.addEventListener("change", (event) => stack[stack.length - 1]?.onInput?.(event.target, event));
+  document.addEventListener("keydown", (event) => {
+    const top = stack[stack.length - 1];
+    if (!top) return;
+    if (event.key === "Escape" && top.dismissible !== false) closeSheet();
+    else top.onKey?.(event);
+  });
+  return root;
+}
+
+function paint({ animate }) {
+  const host = ensureRoot();
+  const top = stack[stack.length - 1];
+  document.body.classList.toggle("sheet-open", Boolean(top));
+  if (!top) {
+    host.innerHTML = "";
+    return;
+  }
+  const back = stack.length > 1 ? "chevron-left" : "x";
+  host.innerHTML = `
+    <div class="sheet-backdrop${animate ? " is-entering" : ""}">
+      <section class="sheet${animate ? " is-entering" : ""}${top.tall ? " sheet--tall" : ""}" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+        <header class="sheet__head">
+          <button class="icon-btn" data-action="sheet-close" aria-label="${stack.length > 1 ? "Back" : "Close"}">${icon(back)}</button>
+          <h2 id="sheet-title" class="sheet__title">${esc(top.title)}</h2>
+          <span class="sheet__head-end">${top.headEnd ? top.headEnd() : ""}</span>
+        </header>
+        <div class="sheet__body">${top.render()}</div>
+      </section>
+    </div>`;
+  const el = host.querySelector(".sheet");
+  applyDynamicStyles(el);
+  top.onMount?.(el);
+}
+
+/**
+ * Opens a sheet. `config`: { title, render(), actions, onInput, onKey, onMount, onClose, tall, dismissible, headEnd }.
+ * Returns a handle with refresh() and close().
+ */
+export function openSheet(config) {
+  stack.push(config);
+  paint({ animate: true });
+  return {
+    refresh: () => {
+      if (stack[stack.length - 1] === config) refreshSheet();
+    },
+    close: () => {
+      if (stack[stack.length - 1] === config) closeSheet();
+    },
+  };
+}
+
+/** Re-renders the top sheet in place, keeping its scroll position. */
+export function refreshSheet() {
+  const body = root?.querySelector(".sheet__body");
+  const scroll = body ? body.scrollTop : 0;
+  paint({ animate: false });
+  const nextBody = root?.querySelector(".sheet__body");
+  if (nextBody) nextBody.scrollTop = scroll;
+}
+
+export function closeSheet() {
+  const closed = stack.pop();
+  closed?.onClose?.();
+  paint({ animate: false });
+}
+
+export function closeAllSheets() {
+  while (stack.length) stack.pop()?.onClose?.();
+  paint({ animate: false });
+}
+
+export const isSheetOpen = () => stack.length > 0;
+
+/** A yes/no question as a sheet. Resolves true when confirmed. */
+export function confirmSheet({ title, body, confirmLabel = "Confirm", danger = false }) {
+  return new Promise((resolve) => {
+    let answer = false;
+    openSheet({
+      title,
+      render: () => `
+        <p class="sheet__text">${esc(body)}</p>
+        <div class="btn-row">
+          <button class="btn btn--ghost" data-action="sheet-close">Cancel</button>
+          <button class="btn ${danger ? "btn--danger" : "btn--primary"}" data-action="confirm">${esc(confirmLabel)}</button>
+        </div>`,
+      actions: {
+        confirm: () => {
+          answer = true;
+          closeSheet();
+        },
+      },
+      onClose: () => resolve(answer),
+    });
+  });
+}
