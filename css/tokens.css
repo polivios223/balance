@@ -5,6 +5,9 @@
   /* surfaces */
   --bg: #000000;
   --surface: #1c1c1e;
+  --surface-top: #222225;
+  --surface-low: #19191b;
+  --edge: inset 0 1px 0 rgba(255, 255, 255, 0.075), inset 0 0 0 1px rgba(255, 255, 255, 0.03);
   --surface-2: #2c2c2e;
   --surface-3: #3a3a3c;
   --line: rgba(255, 255, 255, 0.08);

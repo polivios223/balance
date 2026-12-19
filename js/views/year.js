@@ -42,7 +42,7 @@ function breakdown({ label, total, iconName, color, parts }) {
     body: `
       <div class="breakdown__head">
         ${badge(iconName, color, { size: "lg" })}
-        <div><span class="breakdown__label">${esc(label)}</span><span class="breakdown__total num">${formatWholeEuros(total)}</span></div>
+        <div><span class="breakdown__label">${esc(label)}</span><span class="breakdown__total num" data-count-key="year-${esc(label)}" data-count="${total}" data-count-fmt="whole">${formatWholeEuros(total)}</span></div>
       </div>
       <div class="breakdown__bar" role="img" aria-label="${esc(`${label}: ${shares}`)}">${bar}</div>
       <div class="breakdown__rows">${rows}</div>`,

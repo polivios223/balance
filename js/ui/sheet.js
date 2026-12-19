@@ -3,6 +3,8 @@
 
 import { icon } from "../icons.js";
 import { applyDynamicStyles, esc } from "./dom.js";
+import { onSheetPull } from "./gestures.js";
+import { EASE, motionOff } from "./motion.js";
 
 const stack = [];
 let root = null;
@@ -31,7 +33,36 @@ function ensureRoot() {
     if (event.key === "Escape" && top.dismissible !== false) closeSheet();
     else top.onKey?.(event);
   });
+  onSheetPull(root, {
+    canPull: () => stack.length > 0 && stack[stack.length - 1].dismissible !== false,
+    onRelease: (sheetEl, offset, close) => {
+      if (close) {
+        closeSheet({ fromOffset: offset });
+        return;
+      }
+      sheetEl.style.transform = "";
+      if (!motionOff()) sheetEl.animate([{ transform: `translateY(${offset}px)` }, { transform: "translateY(0)" }], { duration: 220, easing: EASE });
+    },
+  });
   return root;
+}
+
+/** Lets the sheet that is about to disappear slide away while the app moves on. */
+function leave(fromOffset = 0) {
+  const backdrop = root?.querySelector(".sheet-backdrop");
+  if (!backdrop || motionOff()) return;
+  const sheet = backdrop.querySelector(".sheet");
+  backdrop.classList.remove("is-entering");
+  sheet.classList.remove("is-entering");
+  backdrop.classList.add("is-leaving");
+  backdrop.setAttribute("aria-hidden", "true");
+  document.body.append(backdrop);
+  sheet.style.transform = "translateY(100%)";
+  sheet.animate([{ transform: `translateY(${fromOffset}px)` }, { transform: "translateY(100%)" }], { duration: 260, easing: EASE });
+  const fade = backdrop.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: "ease-in", fill: "forwards" });
+  const remove = () => backdrop.remove();
+  fade.onfinish = remove;
+  fade.oncancel = remove;
 }
 
 function paint({ animate }) {
@@ -85,13 +116,17 @@ export function refreshSheet() {
   if (nextBody) nextBody.scrollTop = scroll;
 }
 
-export function closeSheet() {
+export function closeSheet({ fromOffset = 0 } = {}) {
+  if (!stack.length) return;
+  if (stack.length === 1) leave(fromOffset);
   const closed = stack.pop();
   closed?.onClose?.();
   paint({ animate: false });
 }
 
 export function closeAllSheets() {
+  if (!stack.length) return;
+  leave();
   while (stack.length) stack.pop()?.onClose?.();
   paint({ animate: false });
 }

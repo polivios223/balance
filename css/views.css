@@ -82,6 +82,23 @@ button.page-head__sub {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
+/* The glow on the right follows the month: warm red when overspent, green when there is money left. */
+.hero--low {
+  background:
+    radial-gradient(120% 95% at 0% 0%, rgba(76, 157, 255, 0.2), transparent 62%),
+    radial-gradient(115% 95% at 100% 8%, rgba(255, 90, 80, 0.3), transparent 62%),
+    radial-gradient(130% 100% at 55% 125%, rgba(226, 77, 139, 0.2), transparent 62%),
+    var(--surface);
+}
+
+.hero--ok {
+  background:
+    radial-gradient(120% 95% at 0% 0%, rgba(76, 157, 255, 0.26), transparent 62%),
+    radial-gradient(115% 95% at 100% 8%, rgba(48, 209, 132, 0.22), transparent 62%),
+    radial-gradient(130% 100% at 55% 125%, rgba(0, 168, 136, 0.2), transparent 62%),
+    var(--surface);
+}
+
 .hero--center {
   align-items: center;
   padding: 22px 14px 14px;
@@ -202,7 +219,8 @@ button.page-head__sub {
   width: 100%;
   padding: 12px 14px;
   border-radius: var(--r-lg);
-  background: var(--surface);
+  background: linear-gradient(180deg, var(--surface-top), var(--surface-low));
+  box-shadow: var(--edge);
   text-align: left;
   font-size: var(--fs-md);
 }
@@ -785,4 +803,56 @@ button.cat__head:active {
 
 .welcome .footnote {
   margin-top: 18px;
+}
+
+/* ---------- touch feedback and small movements ---------- */
+
+.entry,
+.cat__head,
+.card__head--fold,
+.card__total,
+.notice,
+.row[data-action],
+.pick__tile,
+.hero-pill,
+.btn,
+.icon-btn {
+  transition: transform 0.14s var(--ease), background-color 0.15s, color 0.15s, opacity 0.15s;
+}
+
+.entry:active,
+.cat__head:active,
+.card__head--fold:active,
+.card__total:active,
+.notice:active,
+.row[data-action]:active {
+  transform: scale(0.98);
+  opacity: 0.8;
+}
+
+.pick:active .pick__tile,
+.btn:active,
+.icon-btn:active {
+  transform: scale(0.95);
+}
+
+.cat__chev {
+  transition: transform 0.25s var(--ease);
+}
+
+/* A payment that was just added slides into its list. */
+.entry.is-new {
+  animation: entry-in 0.5s var(--ease);
+}
+
+@keyframes entry-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+    background-color: rgba(76, 157, 255, 0.22);
+  }
+}
+
+[data-w].is-growing {
+  transition: width 0.6s var(--ease);
 }

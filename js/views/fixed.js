@@ -35,7 +35,7 @@ function hero(f, year) {
   return `
     <section class="hero">
       <span class="hero__label">Total for ${year}</span>
-      <span class="hero__value">${formatMoney(f.annual)}</span>
+      <span class="hero__value" data-count-key="fixed-annual" data-count="${f.annual}">${formatMoney(f.annual)}</span>
       <span class="hero__note">${formatMoney(f.monthly)} counted in every month</span>
       ${splitBar(f, total)}
       <dl class="hero__stats">

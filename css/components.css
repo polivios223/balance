@@ -3,9 +3,15 @@
 /* ---------- cards ---------- */
 
 .card {
-  background: var(--surface);
+  background: linear-gradient(180deg, var(--surface-top), var(--surface-low));
   border-radius: var(--r-lg);
   padding: 16px;
+  box-shadow: var(--edge), 0 14px 30px -20px rgba(0, 0, 0, 0.9);
+}
+
+/* While a card grows or shrinks to its new content. */
+.card.is-morphing {
+  overflow: hidden;
 }
 
 .card__head {
@@ -860,6 +866,12 @@
   max-height: calc(100dvh - var(--safe-top) - 20px);
   background: var(--surface);
   border-radius: var(--r-xl) var(--r-xl) 0 0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 -18px 40px rgba(0, 0, 0, 0.5);
+  will-change: transform;
+}
+
+.sheet-backdrop.is-leaving {
+  pointer-events: none;
 }
 
 /* Always full height, whatever it holds; spare room collects above the footer. */
@@ -974,7 +986,7 @@
   }
 }
 
-/* ---------- floating tab bar and add button ---------- */
+/* ---------- floating tab bar with the add button set into it ---------- */
 
 .tabbar {
   position: fixed;
@@ -988,23 +1000,82 @@
   pointer-events: none;
 }
 
-.tabbar__pill {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 2px;
+/* The page dims as it slides under the bar, so text never collides with it. */
+.tabbar::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(-1 * (var(--safe-bottom) + var(--tabbar-gap)));
+  height: calc(var(--tabbar-h) + var(--tabbar-gap) + var(--safe-bottom) + 56px);
+  z-index: -1;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.92) 30%, rgba(0, 0, 0, 0));
+}
+
+.tabbar__dock {
+  position: relative;
   width: 100%;
   max-width: 400px;
   height: var(--tabbar-h);
+  transform-origin: 50% 100%;
+  transition: transform 0.32s var(--ease);
+}
+
+.tabbar.is-compact .tabbar__dock {
+  transform: translateY(5px) scale(0.93);
+}
+
+.tabbar__shadow {
+  position: absolute;
+  inset: 0;
+  border-radius: calc(var(--tabbar-h) / 2);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+}
+
+/* Its outline, notch included, is drawn by ui/tabbar.js as a clip-path. */
+.tabbar__pill {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr 80px 1fr 1fr;
+  gap: 2px;
   padding: 5px;
   border-radius: calc(var(--tabbar-h) / 2);
-  background: rgba(38, 38, 40, 0.78);
-  -webkit-backdrop-filter: blur(24px) saturate(1.6);
-  backdrop-filter: blur(24px) saturate(1.6);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.09) inset, 0 10px 30px rgba(0, 0, 0, 0.55);
+  background: linear-gradient(180deg, rgba(58, 58, 62, 0.72), rgba(30, 30, 33, 0.8));
+  -webkit-backdrop-filter: blur(24px) saturate(1.7);
+  backdrop-filter: blur(24px) saturate(1.7);
   pointer-events: auto;
 }
 
+.tabbar__rim {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.2);
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+.tabbar__glow {
+  position: absolute;
+  left: 0;
+  top: 5px;
+  bottom: 5px;
+  border-radius: calc(var(--tabbar-h) / 2);
+  background: rgba(255, 255, 255, 0.13);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  opacity: 0;
+  transition: transform 0.38s cubic-bezier(0.3, 1.25, 0.4, 1), width 0.3s var(--ease), opacity 0.2s;
+}
+
+.tabbar__glow.is-on {
+  opacity: 1;
+}
+
 .tab {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1014,17 +1085,20 @@
   color: var(--text-2);
   font-size: 0.6875rem;
   font-weight: 500;
-  transition: background-color 0.2s, color 0.2s;
+  transition: color 0.2s;
 }
 
 .tab .icon {
   color: color-mix(in srgb, var(--tint, var(--c1)) 80%, white);
-  opacity: 0.8;
-  transition: opacity 0.2s;
+  opacity: 0.75;
+  transition: opacity 0.2s, transform 0.14s var(--ease);
+}
+
+.tab:active .icon {
+  transform: scale(0.88);
 }
 
 .tab.is-active {
-  background: rgba(255, 255, 255, 0.13);
   color: var(--text);
 }
 
@@ -1033,23 +1107,32 @@
 }
 
 .fab {
-  position: fixed;
-  right: max(var(--gutter), calc(50vw - var(--page-max) / 2 + var(--gutter)));
-  bottom: calc(var(--safe-bottom) + var(--tabbar-gap) + var(--tabbar-h) + 14px);
+  position: absolute;
+  left: 50%;
+  top: -22px;
   display: grid;
   place-items: center;
-  width: 58px;
-  height: 58px;
+  width: 56px;
+  height: 56px;
+  margin-left: -28px;
   border-radius: 50%;
-  background: var(--primary);
+  background: linear-gradient(180deg, #ffffff, #d9d9de);
   color: var(--primary-ink);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.5) inset;
   pointer-events: auto;
-  transition: transform 0.14s var(--ease);
+  transition: transform 0.16s var(--ease);
+}
+
+.fab .icon {
+  transition: transform 0.3s var(--ease);
 }
 
 .fab:active {
-  transform: scale(0.92);
+  transform: scale(0.9);
+}
+
+body.sheet-open .fab .icon {
+  transform: rotate(135deg);
 }
 
 /* ---------- toast ---------- */

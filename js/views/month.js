@@ -23,17 +23,17 @@ export function defaultDateFor(key) {
 
 function hero(m) {
   return `
-    <section class="hero hero--center">
+    <section class="hero hero--center${m.remaining < 0 ? " hero--low" : m.remaining > 0 ? " hero--ok" : ""}">
       <span class="hero__label">Remaining</span>
-      <span class="hero__value">${formatMoney(m.remaining)}</span>
+      <span class="hero__value" data-count-key="month-remaining" data-count="${m.remaining}">${formatMoney(m.remaining)}</span>
       <dl class="hero__pills">
         <div class="hero-pill tint-c1">
           <span class="hero-pill__icon">${icon("wallet", { size: 20 })}</span>
-          <span class="hero-pill__text"><dt>Opening</dt><dd class="num">${formatMoney(m.opening.total)}</dd></span>
+          <span class="hero-pill__text"><dt>Opening</dt><dd class="num" data-count-key="month-opening" data-count="${m.opening.total}">${formatMoney(m.opening.total)}</dd></span>
         </div>
         <div class="hero-pill tint-c2">
           <span class="hero-pill__icon">${icon("receipt", { size: 20 })}</span>
-          <span class="hero-pill__text"><dt>Expenses</dt><dd class="num">${formatMoney(m.spent)}</dd></span>
+          <span class="hero-pill__text"><dt>Expenses</dt><dd class="num" data-count-key="month-spent" data-count="${m.spent}">${formatMoney(m.spent)}</dd></span>
         </div>
       </dl>
     </section>`;

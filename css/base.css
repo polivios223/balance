@@ -13,7 +13,6 @@ html {
 body {
   margin: 0;
   min-height: 100dvh;
-  background: var(--bg);
   color: var(--text);
   font-family: var(--font);
   font-size: var(--fs-md);
@@ -21,6 +20,19 @@ body {
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: none;
+}
+
+/* A faint wash of colour behind the page, so the glass has something to sit on. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: 70vh;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(70% 55% at 8% 0%, rgba(51, 140, 237, 0.17), transparent 70%),
+    radial-gradient(60% 45% at 100% 4%, rgba(152, 135, 239, 0.13), transparent 70%);
 }
 
 body.sheet-open {
@@ -92,7 +104,7 @@ button:disabled {
   max-width: var(--page-max);
   margin: 0 auto;
   min-height: 100dvh;
-  padding: calc(var(--safe-top) + 8px) var(--gutter) calc(var(--tabbar-h) + var(--tabbar-gap) + var(--safe-bottom) + 96px);
+  padding: calc(var(--safe-top) + 8px) var(--gutter) calc(var(--tabbar-h) + var(--tabbar-gap) + var(--safe-bottom) + 44px);
 }
 
 .view {
@@ -105,7 +117,29 @@ button:disabled {
 @keyframes view-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(8px) scale(0.985);
+  }
+}
+
+.view--next {
+  animation: view-next 0.3s var(--ease);
+}
+
+.view--prev {
+  animation: view-prev 0.3s var(--ease);
+}
+
+@keyframes view-next {
+  from {
+    opacity: 0;
+    transform: translateX(36px);
+  }
+}
+
+@keyframes view-prev {
+  from {
+    opacity: 0;
+    transform: translateX(-36px);
   }
 }
 
