@@ -156,8 +156,10 @@ function countersCard(m) {
 function fixedCard(state, m) {
   const year = state.years[String(yearOf(m.key))];
   const names = new Map((year?.fixed ?? []).map((f) => [f.id, f.name]));
-  const payments = m.fixedEntries.length
-    ? `<div class="entries entries--flat">${m.fixedEntries
+  // Only what I paid myself belongs to the month; what my parents paid shows on the Year and Fixed screens.
+  const mine = m.fixedEntries.filter((e) => e.paidBy === "me");
+  const payments = mine.length
+    ? `<div class="entries entries--flat">${mine
       .map((e) => entryRow(state, e, { title: names.get(e.fixedId) ?? "Fixed expense" })).join("")}</div>`
     : "";
   return card({
