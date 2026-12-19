@@ -1,5 +1,6 @@
 // The single source of truth. State lives in memory and is saved to this
-// device's localStorage after every change. Nothing is ever sent anywhere.
+// device's localStorage after every change. Sending it anywhere is the sync module's job, and only
+// when the user has connected it.
 
 import { sanitizeState, ValidationError } from "./model.js";
 

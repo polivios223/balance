@@ -8,13 +8,15 @@ import {
   addAccount, addSource, isAccountUsed, removeAccount, removeSource, setSalary, updateAccount, updateSource,
 } from "../model.js";
 import { openItemEditor } from "../sheets/item-editor.js";
+import { openSyncSheet } from "../sheets/sync-sheet.js";
+import { disconnect, getSyncInfo, isConnected, syncNow } from "../sync/engine.js";
 import { dispatch, getPref, getState, hasData, replaceState, setPref } from "../store.js";
 import { esc, toast } from "../ui/dom.js";
 import { setUI } from "../ui/nav.js";
 import { badge, card, chip, formError } from "../ui/parts.js";
 import { closeAllSheets, closeSheet, confirmSheet, openSheet, refreshSheet } from "../ui/sheet.js";
 
-export const APP_VERSION = "1.3.0";
+export const APP_VERSION = "1.4.0";
 
 function listRows(items, action, { showArchived = false } = {}) {
   return items.map((item) => `
@@ -157,6 +159,41 @@ export async function importBackupFlow() {
   return true;
 }
 
+function syncStatusLine(info) {
+  if (info.phase === "syncing") return "Syncing…";
+  if (info.phase === "offline") return "No connection. Changes are saved here and sync when you are back online.";
+  if (info.phase === "error") return info.message;
+  const when = info.syncedAt
+    ? new Date(info.syncedAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
+    : null;
+  if (info.pending) return "Changes waiting to sync.";
+  return when ? `Up to date. Last synced ${when}.` : "Connected.";
+}
+
+function syncCard() {
+  const info = getSyncInfo();
+  if (!info.connected) {
+    return card({
+      title: "Sync",
+      body: `
+        <p class="card__text">See the same data on your phone and computer. It is kept in one file in a private GitHub repository of yours, and each device updates it automatically.</p>
+        <button class="btn btn--ghost btn--block" data-action="sync-connect">${icon("repeat", { size: 18 })}<span>Connect sync</span></button>`,
+    });
+  }
+  return card({
+    title: "Sync",
+    body: `
+      <div class="rows">
+        <div class="row">${badge(info.encrypted ? "lock" : "repeat", info.phase === "error" ? "c2" : "c3")}<span class="row__name">${esc(info.repo)}<span class="row__hint">${info.encrypted ? "Encrypted with your passphrase" : "Private repository, not encrypted"}</span></span></div>
+      </div>
+      <p class="card__text${info.phase === "error" ? " neg" : " faint"}" aria-live="polite">${esc(syncStatusLine(info))}</p>
+      <div class="btn-row">
+        <button class="btn btn--primary" data-action="sync-now" ${info.phase === "syncing" ? "disabled" : ""}>${icon("rotate-ccw", { size: 18 })}<span>Sync now</span></button>
+        <button class="btn btn--ghost" data-action="sync-disconnect">Disconnect</button>
+      </div>`,
+  });
+}
+
 function backupNote() {
   const last = getPref("lastExport", null);
   return last ? `Last backup saved on ${esc(last)}.` : "No backup saved yet.";
@@ -171,10 +208,11 @@ export function render() {
     ${salaryCard(state)}
     ${card({ title: "Accounts", body: `<div class="rows">${listRows(state.accounts, "edit-account", { showArchived: true })}</div>${addBtn("add-account", "Add account")}` })}
     ${card({ title: "Other income sources", body: `<div class="rows">${listRows(state.sources, "edit-source")}</div>${addBtn("add-source", "Add income source")}` })}
+    ${syncCard()}
     ${card({
       title: "Backup",
       body: `
-        <p class="card__text">Your data is stored only on this phone. Save a backup file to iCloud Drive or OneDrive now and then, so a lost or reset phone does not take your records with it.</p>
+        <p class="card__text">${isConnected() ? "A backup file is an extra copy you control, separate from sync." : "Your data is stored only on this device. Save a backup file to iCloud Drive or OneDrive now and then, so a lost or reset phone does not take your records with it."}</p>
         <p class="card__text faint">${backupNote()}</p>
         <div class="btn-row">
           <button class="btn btn--primary" data-action="export">${icon("download", { size: 18 })}<span>Save backup</span></button>
@@ -191,7 +229,7 @@ export function render() {
       title: "Privacy",
       body: `
         <div class="rows">
-          <div class="row">${badge("shield-check", "c3")}<span class="row__name">Stays on this device<span class="row__hint">No account, no server, no bank connection. Works offline.</span></span></div>
+          <div class="row">${badge("shield-check", "c3")}<span class="row__name">${isConnected() ? "On this device and in your private repository" : "Stays on this device"}<span class="row__hint">${isConnected() ? "Sent only to your own GitHub repository. No bank connection. Works offline." : "No account, no server, no bank connection. Works offline."}</span></span></div>
         </div>`,
     })}
     ${card({
@@ -235,14 +273,34 @@ export const actions = {
     }
   },
   import: () => importBackupFlow(),
+  "sync-connect": () => openSyncSheet(),
+  "sync-now": async () => {
+    const outcome = await syncNow();
+    if (outcome === "received") toast("Newer data loaded");
+    else if (outcome === "sent") toast("Changes synced");
+    else if (outcome === "same") toast("Already up to date");
+  },
+  "sync-disconnect": async () => {
+    const yes = await confirmSheet({
+      title: "Disconnect sync?",
+      body: "This device stops syncing and forgets the access key. The data stays on this device and in your repository.",
+      confirmLabel: "Disconnect",
+    });
+    if (!yes) return;
+    disconnect();
+    toast("Sync disconnected");
+  },
   erase: async () => {
     const yes = await confirmSheet({
       title: "Erase all data?",
-      body: "Every month, payment, account and setting will be deleted from this phone. This cannot be undone. Save a backup first if you may want it back.",
+      body: isConnected()
+        ? "Every month, payment, account and setting will be deleted from this device, and sync will be disconnected here. The copy in your repository is not touched. Save a backup first if you may want it back."
+        : "Every month, payment, account and setting will be deleted from this phone. This cannot be undone. Save a backup first if you may want it back.",
       confirmLabel: "Erase everything",
       danger: true,
     });
     if (!yes) return;
+    disconnect();
     replaceState(null);
     toast("All data erased");
   },

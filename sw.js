@@ -1,8 +1,8 @@
 // Offline support. The app shell is cached on install; requests are answered
 // from the cache first and refreshed in the background, so the app opens
-// instantly and without a connection. No user data ever passes through here.
+// instantly and without a connection. Only this site's own files are handled; sync requests go straight to the network.
 
-const VERSION = "balance-1.3.0";
+const VERSION = "balance-1.4.0";
 const SHELL = [
   "./",
   "index.html",
@@ -28,6 +28,11 @@ const SHELL = [
   "js/sheets/entry.js",
   "js/sheets/item-editor.js",
   "js/sheets/month-sheets.js",
+  "js/sheets/sync-sheet.js",
+  "js/sync/github.js",
+  "js/sync/crypto.js",
+  "js/sync/payload.js",
+  "js/sync/engine.js",
   "js/views/month.js",
   "js/views/year.js",
   "js/views/fixed.js",

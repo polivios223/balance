@@ -2,6 +2,7 @@
 
 import { openEntrySheet } from "./sheets/entry.js";
 import { hasData, load, subscribe } from "./store.js";
+import { initSync, onSyncChange } from "./sync/engine.js";
 import { applyDynamicStyles } from "./ui/dom.js";
 import { currentMonthKey, getUI, initNav, setUI } from "./ui/nav.js";
 import { closeAllSheets, refreshSheet, isSheetOpen } from "./ui/sheet.js";
@@ -83,6 +84,11 @@ load();
 initNav(render);
 subscribe(onStateChange);
 render();
+// Sync status shows on the Settings screen only; repaint it when it changes.
+onSyncChange(() => {
+  if (hasData() && getUI().tab === "settings" && !isSheetOpen()) render();
+});
+initSync();
 
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   navigator.serviceWorker.register("sw.js").catch((error) => console.warn("Offline support unavailable", error));
