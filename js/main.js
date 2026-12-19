@@ -91,5 +91,22 @@ onSyncChange(() => {
 initSync();
 
 if ("serviceWorker" in navigator && location.protocol === "https:") {
-  navigator.serviceWorker.register("sw.js").catch((error) => console.warn("Offline support unavailable", error));
+  // A Home Screen app is resumed far more often than it is loaded, so look for
+  // a new release whenever it comes back, and switch to it once it is ready.
+  const hadWorker = Boolean(navigator.serviceWorker.controller);
+  let reloadWaiting = false;
+  const reloadWhenIdle = () => {
+    if (isSheetOpen()) reloadWaiting = true;
+    else location.reload();
+  };
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (hadWorker) reloadWhenIdle();
+  });
+  navigator.serviceWorker.register("sw.js").then((registration) => {
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState !== "visible") return;
+      if (reloadWaiting) reloadWhenIdle();
+      else registration.update().catch(() => {});
+    });
+  }).catch((error) => console.warn("Offline support unavailable", error));
 }

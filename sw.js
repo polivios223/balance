@@ -2,7 +2,7 @@
 // from the cache first and refreshed in the background, so the app opens
 // instantly and without a connection. Only this site's own files are handled; sync requests go straight to the network.
 
-const VERSION = "balance-1.4.0";
+const VERSION = "balance-1.4.1";
 const SHELL = [
   "./",
   "index.html",
@@ -44,7 +44,9 @@ const SHELL = [
 ];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(VERSION).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(VERSION)
+    // Skip the browser's own cache, or a fresh release could be stored with stale files.
+    .then((cache) => cache.addAll(SHELL.map((url) => new Request(url, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {
@@ -60,7 +62,7 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     caches.open(VERSION).then(async (cache) => {
       const cached = await cache.match(request, { ignoreSearch: true });
-      const refresh = fetch(request)
+      const refresh = fetch(request, { cache: "no-cache" })
         .then((response) => {
           if (response.ok) cache.put(request, response.clone());
           return response;
