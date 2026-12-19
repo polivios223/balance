@@ -441,6 +441,76 @@
   color: color-mix(in srgb, var(--tint, var(--c1)) 70%, white);
 }
 
+/* Accounts: the same tiles, a size down, five to a row. */
+.pick-grid--sm {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px 4px;
+}
+
+.pick-grid--sm .pick {
+  gap: 5px;
+}
+
+.pick-grid--sm .pick__tile {
+  width: 46px;
+  height: 46px;
+  border-radius: 15px;
+  outline-offset: 2px;
+}
+
+.pick-grid--sm .pick__tile .icon {
+  width: 22px;
+  height: 22px;
+}
+
+.pick-grid--sm .pick__label {
+  font-size: 0.6875rem;
+}
+
+/* The entry sheet keeps the amount and the categories large and everything else compact. */
+.entry-form .seg__btn {
+  min-height: 30px;
+  font-size: var(--fs-xs);
+}
+
+.entry-form .amount {
+  padding-top: 10px;
+}
+
+.entry-form .keypad {
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.entry-form .key {
+  min-height: 40px;
+  border-radius: 13px;
+  font-size: 1.125rem;
+}
+
+.entry-form .key .icon {
+  width: 19px;
+  height: 19px;
+}
+
+.entry-form .field {
+  margin-top: 14px;
+}
+
+.entry-form .input {
+  min-height: 40px;
+  font-size: 1rem;
+}
+
+.entry-form .sticky-foot {
+  padding-top: 10px;
+}
+
+.entry-form .sticky-foot .btn {
+  min-height: 46px;
+  font-size: var(--fs-md);
+}
+
 /* ---------- form fields ---------- */
 
 .field {
