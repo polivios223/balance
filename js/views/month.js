@@ -156,30 +156,6 @@ function countersCard(m) {
   });
 }
 
-function fixedCard(state, m) {
-  const year = state.years[String(yearOf(m.key))];
-  const names = new Map((year?.fixed ?? []).map((f) => [f.id, f.name]));
-  // Only what I paid myself belongs to the month; what my parents paid shows on the Year and Fixed screens.
-  const mine = m.fixedEntries.filter((e) => e.paidBy === "me");
-  const payments = mine.length
-    ? `<div class="entries entries--flat">${mine
-      .map((e) => entryRow(state, e, { title: names.get(e.fixedId) ?? "Fixed expense" })).join("")}</div>`
-    : "";
-  return card({
-    title: "Fixed expenses",
-    aside: `<button class="link-btn" data-action="go-fixed">See all</button>`,
-    body: `
-      <div class="rows">
-        <div class="row">
-          ${badge("repeat", "c7")}
-          <span class="row__name">This month's share<span class="row__hint">One twelfth of the yearly total</span></span>
-          <span class="row__end">${money(m.fixedShare, { cls: "row__value" })}</span>
-        </div>
-      </div>
-      ${payments}`,
-  });
-}
-
 function incomeCard(state, m, ui) {
   const rows = m.bySource.map((row) => {
     const open = ui.detailed || ui.expanded.includes(row.source.id);
@@ -198,14 +174,6 @@ function incomeCard(state, m, ui) {
     title: "Other income",
     aside: m.otherIncome > 0 ? money(m.otherIncome, { signed: true, cls: "card__figure" }) : "",
     body: `<div class="cats">${rows || emptyRow("Nothing besides your salary this month. Extra income you add here raises the remaining amount.")}</div>`,
-  });
-}
-
-function transfersCard(state, m) {
-  if (!m.transfers.length) return "";
-  return card({
-    title: "Transfers",
-    body: `<div class="entries entries--flat">${m.transfers.map((e) => entryRow(state, e)).join("")}</div>`,
   });
 }
 
@@ -228,9 +196,7 @@ export function render() {
     ${expensesCard(state, m, ui)}
     ${accountsCard(m)}
     ${countersCard(m)}
-    ${incomeCard(state, m, ui)}
-    ${fixedCard(state, m)}
-    ${transfersCard(state, m)}`;
+    ${incomeCard(state, m, ui)}`;
 }
 
 function run(change) {
@@ -304,10 +270,6 @@ export const actions = {
   "book-counter": (el) => {
     const counter = findCounter(el.dataset.id);
     if (counter && counter.count > 0) bookCounter(counter);
-  },
-  "go-fixed": () => {
-    setUI({ tab: "fixed", fixedYear: yearOf(getUI().monthKey) });
-    window.scrollTo(0, 0);
   },
   "check-balances": () => openCheckSheet(getUI().monthKey, defaultDateFor(getUI().monthKey)),
   "edit-entry": (el) => {

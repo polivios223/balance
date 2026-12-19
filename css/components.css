@@ -555,9 +555,17 @@
 
 .check__status {
   margin-top: 12px;
-  font-size: var(--fs-sm);
-  color: var(--text-2);
+  font-size: var(--fs-md);
+  font-weight: 600;
   text-align: center;
+}
+
+.check__status.is-ok {
+  color: var(--positive);
+}
+
+.check__status.is-off {
+  color: var(--negative);
 }
 
 /* Fills the amount field in one tap. */

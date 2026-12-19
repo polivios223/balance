@@ -97,7 +97,7 @@ export function openCheckSheet(key, date) {
       <div class="check">${list}</div>
       ${adjustedLine()}
       ${formError(error)}
-      <p class="check__status${open ? "" : " pos"}" aria-live="polite">${open ? `${open} ${open === 1 ? "account differs" : "accounts differ"}` : "Everything matches."}</p>
+      <p class="check__status ${open ? "is-off" : "is-ok"}" aria-live="polite">${open ? `${open} ${open === 1 ? "account differs" : "accounts differ"}` : "Everything matches."}</p>
       <button class="btn btn--primary btn--block" data-action="sheet-close">Done</button>`;
   };
 

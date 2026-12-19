@@ -523,6 +523,37 @@ button.cat__head:active {
   border-top: 1px solid var(--line);
 }
 
+.breakdown__row--tap {
+  width: 100%;
+  text-align: left;
+}
+
+.breakdown__row--tap:active {
+  opacity: 0.6;
+}
+
+.breakdown__chev {
+  flex: none;
+  margin-left: -4px;
+  color: var(--text-3);
+}
+
+.month-group {
+  margin-top: 16px;
+}
+
+.month-group__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-weight: 600;
+}
+
+.month-group__head .num {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
 .breakdown__name {
   flex: 1;
   min-width: 0;

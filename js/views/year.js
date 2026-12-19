@@ -1,11 +1,14 @@
 // The Year screen: where the money came from, where it went, month by month and by category.
 
 import { yearSummary } from "../calc.js";
-import { formatWholeEuros, monthName, shortMonth } from "../format.js";
+import { icon } from "../icons.js";
+import { formatMoney, formatWholeEuros, monthKeyOf, monthName, shortMonth, yearOf } from "../format.js";
+import { openEntrySheet } from "../sheets/entry.js";
 import { getState } from "../store.js";
 import { esc, pct } from "../ui/dom.js";
 import { currentMonthKey, getUI, goToMonth, setUI } from "../ui/nav.js";
-import { badge, card, emptyRow, foldCard, money, switcher } from "../ui/parts.js";
+import { badge, card, emptyRow, entryRow, foldCard, money, switcher } from "../ui/parts.js";
+import { openSheet } from "../ui/sheet.js";
 
 // Parts take colours in a fixed order; anything past the last slot is grouped.
 const SLOTS = ["c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8"];
@@ -24,13 +27,17 @@ function breakdown({ label, total, iconName, color, parts }) {
     .filter((part) => part.total > 0)
     .map((part) => `<span class="breakdown__seg tint-${part.color}" data-w="${pct(part.total, total).toFixed(1)}"></span>`)
     .join("");
-  const rows = parts.map((part) => `
-    <div class="breakdown__row tint-${part.color}">
+  const rows = parts.map((part) => {
+    const inner = `
       <span class="breakdown__dot"></span>
       <span class="breakdown__name">${esc(part.name)}</span>
       <span class="breakdown__share num">${total > 0 ? `${pct(part.total, total).toFixed(0)}%` : "—"}</span>
-      <span class="breakdown__amount num">${formatWholeEuros(part.total)}</span>
-    </div>`).join("");
+      <span class="breakdown__amount num">${formatWholeEuros(part.total)}</span>`;
+    // A part with an action opens its details.
+    return part.action
+      ? `<button class="breakdown__row breakdown__row--tap tint-${part.color}" data-action="${part.action}">${inner}<span class="breakdown__chev">${icon("chevron-right", { size: 16 })}</span></button>`
+      : `<div class="breakdown__row tint-${part.color}">${inner}</div>`;
+  }).join("");
   return card({
     body: `
       <div class="breakdown__head">
@@ -53,9 +60,47 @@ function incomeCard(y) {
 function expensesCard(y) {
   const parts = withColours([
     { name: "Paid by me", total: y.paidByMe },
-    { name: "Paid by parents", total: y.parentsCovered },
+    { name: "Paid by parents", total: y.parentsCovered, action: "parents-detail" },
   ]);
   return breakdown({ label: "Total expenses", total: y.expensesLogged, iconName: "arrow-up-right", color: "c2", parts });
+}
+
+/** Everything my parents paid in a year, month by month, newest month first. */
+function openParentsSheet(year) {
+  const render = () => {
+    const state = getState();
+    const names = new Map((state.years[String(year)]?.fixed ?? []).map((f) => [f.id, f.name]));
+    const paid = state.entries
+      .filter((e) => e.type === "fixed" && e.paidBy === "parents" && yearOf(monthKeyOf(e.date)) === Number(year))
+      .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+    if (!paid.length) {
+      return `<p class="sheet__text">Nothing logged as paid by your parents in ${year}. When you log a fixed expense and choose "My parents" under Who paid, it appears here.</p>`;
+    }
+    const total = paid.reduce((sum, e) => sum + e.amount, 0);
+    const keys = [...new Set(paid.map((e) => monthKeyOf(e.date)))];
+    const groups = keys.map((key) => {
+      const own = paid.filter((e) => monthKeyOf(e.date) === key);
+      return `
+        <div class="month-group">
+          <div class="month-group__head"><span>${esc(monthName(key))}</span><span class="num">${formatMoney(own.reduce((sum, e) => sum + e.amount, 0))}</span></div>
+          <div class="entries entries--flat">${own.map((e) => entryRow(state, e, { title: names.get(e.fixedId) ?? "Fixed expense" })).join("")}</div>
+        </div>`;
+    }).join("");
+    return `
+      <div class="item-summary">${badge("users", "c2", { size: "lg" })}<div><span class="breakdown__label">Paid by parents in ${year}</span><span class="item-summary__value num">${formatMoney(total)}</span></div></div>
+      ${groups}`;
+  };
+  openSheet({
+    title: "Paid by parents",
+    tall: true,
+    render,
+    actions: {
+      "edit-entry": (el) => {
+        const entry = getState().entries.find((e) => e.id === el.dataset.id);
+        if (entry) openEntrySheet({ entry });
+      },
+    },
+  });
 }
 
 function monthTable(y, open) {
@@ -130,4 +175,5 @@ export const actions = {
   "toggle-months": () => setUI({ yearMonthsOpen: !getUI().yearMonthsOpen }),
   "toggle-categories": () => setUI({ yearCategoriesOpen: !getUI().yearCategoriesOpen }),
   "open-month": (el) => goToMonth(el.dataset.id),
+  "parents-detail": () => openParentsSheet(getUI().year),
 };
