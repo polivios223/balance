@@ -2,7 +2,7 @@
 
 import { icon } from "../icons.js";
 import { fixedStatus } from "../calc.js";
-import { formatNumber, isISODate, monthKeyOf, monthLabel, parseAmount, toInputText, yearOf } from "../format.js";
+import { formatMoney, formatNumber, isISODate, monthKeyOf, monthLabel, parseAmount, toInputText, yearOf } from "../format.js";
 import { addEntry, ensureMonth, removeEntry, updateEntry } from "../model.js";
 import { dispatch, getPref, getState, setPref } from "../store.js";
 import { esc, toast } from "../ui/dom.js";
@@ -114,6 +114,15 @@ function group(label, inner, { five = false } = {}) {
 
 const empty = (text) => `<span class="faint pick-grid__empty">${text}</span>`;
 
+/** What "full amount" means for the chosen fixed expense: what is still unpaid, or the yearly figure. */
+function fullAmountFor(state, form) {
+  if (form.type !== "fixed" || !form.fixedId || !isISODate(form.date)) return null;
+  const row = fixedStatus(state, yearOf(monthKeyOf(form.date))).items.find((i) => i.item.id === form.fixedId);
+  if (!row || row.item.annual <= 0) return null;
+  const partLeft = !form.editingId && row.left > 0 && row.left < row.item.annual;
+  return { amount: partLeft ? row.left : row.item.annual, label: partLeft ? "Amount left" : "Full amount" };
+}
+
 function fieldsFor(state, form) {
   // Preview the entry's month so its own category and fixed lists show, without saving anything yet.
   const key = isISODate(form.date) ? monthKeyOf(form.date) : getUI().monthKey;
@@ -147,7 +156,11 @@ function fieldsFor(state, form) {
   const from = form.paidBy === "me"
     ? group("Paid from", accountTiles(state, "pick-account", form.accountId), { five: true })
     : `<p class="hint">${icon("info", { size: 16 })}<span>Counts as your expense, but no account balance changes.</span></p>`;
-  return group("Fixed expense", fixed || empty("Add fixed expenses on the Fixed tab first.")) + payer + from;
+  const full = fullAmountFor(state, form);
+  const fill = full
+    ? `<button class="fill-btn" data-action="fill-full">${icon("check", { size: 16 })}<span>${full.label}</span><span class="num">${formatMoney(full.amount)}</span></button>`
+    : "";
+  return group("Fixed expense", fixed || empty("Add fixed expenses on the Fixed tab first.")) + fill + payer + from;
 }
 
 function render(state, form) {
@@ -273,6 +286,10 @@ export function openEntrySheet({ entry = null, type = "expense", date, fixedId =
       "pick-source": (el) => set({ sourceId: el.dataset.id }),
       "pick-fixed": (el) => pickFixed(el.dataset.id),
       "pick-payer": (el) => set({ paidBy: el.dataset.id }),
+      "fill-full": () => {
+        const full = fullAmountFor(getState(), form);
+        if (full) set({ amountText: toInputText(full.amount) });
+      },
       save,
       delete: remove,
     },
