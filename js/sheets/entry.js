@@ -7,7 +7,7 @@ import { addEntry, ensureMonth, removeEntry, updateEntry } from "../model.js";
 import { dispatch, getPref, getState, setPref } from "../store.js";
 import { esc, toast } from "../ui/dom.js";
 import { getUI } from "../ui/nav.js";
-import { chip, formError, pickTile, segmented } from "../ui/parts.js";
+import { formError, pickTile, segmented } from "../ui/parts.js";
 import { closeSheet, confirmSheet, openSheet, refreshSheet } from "../ui/sheet.js";
 
 const TYPES = [
@@ -17,7 +17,8 @@ const TYPES = [
   { value: "fixed", label: "Fixed" },
 ];
 const TYPE_NOUN = { expense: "Expense", income: "Income", transfer: "Transfer", fixed: "Fixed payment" };
-const KEYS = ["1", "2", "3", "back", "4", "5", "6", ",", "7", "8", "9", "0"];
+// Laid out like a phone keypad: three columns, with the comma and delete either side of zero.
+const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ",", "0", "back"];
 const MAX_WHOLE_DIGITS = 8;
 
 /** Applies one keypad press to the amount text ("12,5"). Pure. */
@@ -100,15 +101,15 @@ function toEntryInput(form) {
   return { ...base, fixedId: form.fixedId, paidBy: form.paidBy, accountId: form.accountId };
 }
 
-function accountChips(state, action, selectedId, excludeId = null) {
+function accountTiles(state, action, selectedId, excludeId = null) {
   return activeAccounts(state, selectedId)
     .filter((a) => a.id !== excludeId)
-    .map((a) => chip({ action, id: a.id, label: a.name, iconName: a.icon, color: a.color, selected: a.id === selectedId }))
+    .map((a) => pickTile({ action, id: a.id, label: a.name, iconName: a.icon, color: a.color, selected: a.id === selectedId }))
     .join("");
 }
 
-function group(label, inner, { tiles = false } = {}) {
-  return `<div class="field"><span class="field__label">${esc(label)}</span><div class="${tiles ? "pick-grid" : "chips"}">${inner}</div></div>`;
+function group(label, inner) {
+  return `<div class="field"><span class="field__label">${esc(label)}</span><div class="pick-grid">${inner}</div></div>`;
 }
 
 const empty = (text) => `<span class="faint pick-grid__empty">${text}</span>`;
@@ -122,18 +123,18 @@ function fieldsFor(state, form) {
     const cats = preview.months[key].categories
       .map((c) => pickTile({ action: "pick-category", id: c.id, label: c.name, iconName: c.icon, color: c.color, selected: c.id === form.categoryId }))
       .join("");
-    return group("Category", cats || empty("This month has no categories yet."), { tiles: true })
-      + group("Paid from", accountChips(state, "pick-account", form.accountId));
+    return group("Category", cats || empty("This month has no categories yet."))
+      + group("Paid from", accountTiles(state, "pick-account", form.accountId));
   }
   if (form.type === "income") {
     const sources = state.sources
       .map((s) => pickTile({ action: "pick-source", id: s.id, label: s.name, iconName: s.icon, color: s.color, selected: s.id === form.sourceId }))
       .join("");
-    return group("Source", sources, { tiles: true }) + group("Into", accountChips(state, "pick-account", form.accountId));
+    return group("Source", sources) + group("Into", accountTiles(state, "pick-account", form.accountId));
   }
   if (form.type === "transfer") {
-    return group("From", accountChips(state, "pick-account", form.accountId))
-      + group("To", accountChips(state, "pick-to", form.toAccountId, form.accountId));
+    return group("From", accountTiles(state, "pick-account", form.accountId))
+      + group("To", accountTiles(state, "pick-to", form.toAccountId, form.accountId));
   }
   const fixed = preview.years[String(yearOf(key))].fixed
     .map((f) => pickTile({ action: "pick-fixed", id: f.id, label: f.name, iconName: f.icon, color: f.color, selected: f.id === form.fixedId }))
@@ -144,9 +145,9 @@ function fieldsFor(state, form) {
     options: [{ value: "me", label: "Me" }, { value: "parents", label: "My parents" }],
   })}</div>`;
   const from = form.paidBy === "me"
-    ? group("Paid from", accountChips(state, "pick-account", form.accountId))
+    ? group("Paid from", accountTiles(state, "pick-account", form.accountId))
     : `<p class="hint">${icon("info", { size: 16 })}<span>Counts as your expense, but no account balance changes.</span></p>`;
-  return group("Fixed expense", fixed || empty("Add fixed expenses on the Fixed tab first."), { tiles: true }) + payer + from;
+  return group("Fixed expense", fixed || empty("Add fixed expenses on the Fixed tab first.")) + payer + from;
 }
 
 function render(state, form) {
