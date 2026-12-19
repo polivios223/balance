@@ -309,24 +309,6 @@
   transform: translateX(18px);
 }
 
-.switch--row {
-  display: flex;
-  justify-content: space-between;
-  width: 100%;
-  gap: 12px;
-  text-align: left;
-  color: var(--text);
-}
-
-.switch--row .switch__label {
-  display: flex;
-  flex-direction: column;
-}
-
-.switch--row .switch__track {
-  flex: none;
-}
-
 /* ---------- stepper (minus, count, plus) ---------- */
 
 .stepper {

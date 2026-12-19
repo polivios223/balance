@@ -288,44 +288,6 @@ export function yearSummary(state, year, currentKey = null) {
   };
 }
 
-/** Money put into (+) or taken out of (-) one account by an entry; balance adjustments are not deposits. */
-function depositOf(e, accountId) {
-  if (e.type === "transfer") return (e.toAccountId === accountId ? e.amount : 0) - (e.accountId === accountId ? e.amount : 0);
-  if (e.accountId !== accountId) return 0;
-  if (e.type === "income") return e.amount;
-  if (e.type === "expense" || (e.type === "fixed" && e.paidBy === "me")) return -e.amount;
-  return 0;
-}
-
-/**
- * One investment account over a year. For each month: the opening balance, the
- * closing balance (the next month's opening), what was deposited, and the
- * net change, which is the profit or loss: closing - opening - deposits.
- */
-export function investmentYear(state, accountId, year) {
-  const rows = Array.from({ length: 12 }, (_, index) => {
-    const key = makeMonthKey(year, index);
-    const month = monthSummary(state, key);
-    if (!month.hasData || month.opening.source === "none") return { key, known: false };
-    const next = monthOpening(state, addMonths(key, 1));
-    const opening = month.opening.byAccount[accountId] ?? 0;
-    const flows = entriesOfMonth(state, key).filter((e) => depositOf(e, accountId) !== 0);
-    const deposits = sum(flows, (e) => depositOf(e, accountId));
-    const closing = next.source === "none" ? null : next.byAccount[accountId] ?? 0;
-    return { key, known: true, opening, closing, deposits, flows, net: closing === null ? null : closing - opening - deposits };
-  });
-  const known = rows.filter((r) => r.known);
-  const settled = known.filter((r) => r.net !== null);
-  return {
-    rows,
-    hasData: known.length > 0,
-    deposits: sum(known, (r) => r.deposits),
-    net: sum(settled, (r) => r.net),
-    start: known[0]?.opening ?? 0,
-    end: settled.length ? settled[settled.length - 1].closing : null,
-  };
-}
-
 /** Years worth showing in a year switcher: every year with data, plus the current one. */
 export function knownYears(state, currentYear) {
   const years = new Set([Number(currentYear)]);

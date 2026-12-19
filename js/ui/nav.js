@@ -16,7 +16,6 @@ let ui = {
   expanded: [],
   yearMonthsOpen: false,
   yearCategoriesOpen: false,
-  yearInvestOpen: false,
 };
 
 let onChange = () => {};
@@ -29,7 +28,6 @@ export function initNav(rerender) {
     expensesOpen: getPref("expensesOpen", false) === true,
     yearMonthsOpen: getPref("yearMonthsOpen", false) === true,
     yearCategoriesOpen: getPref("yearCategoriesOpen", false) === true,
-    yearInvestOpen: getPref("yearInvestOpen", false) === true,
   };
 }
 
@@ -38,7 +36,7 @@ export const getUI = () => ui;
 export function setUI(patch) {
   ui = { ...ui, ...patch };
   if ("detailed" in patch) setPref("detailed", ui.detailed);
-  for (const name of ["expensesOpen", "yearMonthsOpen", "yearCategoriesOpen", "yearInvestOpen"]) {
+  for (const name of ["expensesOpen", "yearMonthsOpen", "yearCategoriesOpen"]) {
     if (name in patch) setPref(name, ui[name]);
   }
   onChange();

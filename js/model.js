@@ -50,7 +50,7 @@ const withIds = (items) => items.map((item) => ({ id: createId(), ...item }));
 export function createInitialState() {
   return {
     version: SCHEMA_VERSION,
-    accounts: withIds(DEFAULT_ACCOUNTS).map((a) => ({ ...a, archived: false, invest: false })),
+    accounts: withIds(DEFAULT_ACCOUNTS).map((a) => ({ ...a, archived: false })),
     sources: withIds(DEFAULT_SOURCES),
     salary: { amount: 0, accountId: null },
     years: {},
@@ -251,7 +251,6 @@ export function addAccount(state, input) {
   if (state.accounts.length >= LIMITS.list) fail("That is too many accounts.");
   const account = {
     id: createId(), name, icon: cleanIcon(input.icon, "wallet"), color: cleanColor(input.color), archived: false,
-    invest: input.invest === true,
   };
   return { ...state, accounts: [...state.accounts, account] };
 }
@@ -264,7 +263,6 @@ export function updateAccount(state, id, input) {
       ? {
         ...a, name, icon: cleanIcon(input.icon, a.icon), color: cleanColor(input.color, a.color),
         archived: typeof input.archived === "boolean" ? input.archived : a.archived,
-        invest: typeof input.invest === "boolean" ? input.invest : a.invest === true,
       }
       : a);
   return { ...state, accounts };
@@ -464,7 +462,6 @@ export function sanitizeState(raw) {
 
   const accounts = cleanList(raw.accounts, (a, id, name) => ({
     id, name, icon: cleanIcon(a.icon, "wallet"), color: cleanColor(a.color), archived: a.archived === true,
-    invest: a.invest === true,
   }), "accounts");
   const sources = cleanList(raw.sources, (s, id, name) => ({
     id, name, icon: cleanIcon(s.icon, "hand-coins"), color: cleanColor(s.color),

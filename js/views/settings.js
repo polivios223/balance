@@ -16,7 +16,7 @@ import { setUI } from "../ui/nav.js";
 import { badge, card, chip, formError } from "../ui/parts.js";
 import { closeAllSheets, closeSheet, confirmSheet, openSheet, refreshSheet } from "../ui/sheet.js";
 
-export const APP_VERSION = "1.9.0";
+export const APP_VERSION = "1.9.1";
 
 function listRows(items, action, { showArchived = false } = {}) {
   return items.map((item) => `
@@ -29,27 +29,13 @@ function listRows(items, action, { showArchived = false } = {}) {
 
 function editAccount(account) {
   const used = account ? isAccountUsed(getState(), account.id) : false;
-  let invest = account?.invest === true;
   openItemEditor({
     noun: "account",
     item: account,
     defaults: { icon: "wallet", color: "c1" },
-    extra: () => `
-      <div class="field">
-        <button class="switch switch--row${invest ? " is-on" : ""}" data-action="toggle-invest" role="switch" aria-checked="${invest}">
-          <span class="switch__label">Investment account<span class="row__hint">Shows its deposits and profit or loss on the Year page</span></span>
-          <span class="switch__track"><span class="switch__thumb"></span></span>
-        </button>
-      </div>`,
-    actions: {
-      "toggle-invest": () => {
-        invest = !invest;
-        refreshSheet();
-      },
-    },
     save: (values) => (state) => (account
-      ? updateAccount(state, account.id, { ...values, archived: false, invest })
-      : addAccount(state, { ...values, invest })),
+      ? updateAccount(state, account.id, { ...values, archived: false })
+      : addAccount(state, values)),
     remove: account && {
       label: used ? "Archive" : "Delete",
       confirmBody: used

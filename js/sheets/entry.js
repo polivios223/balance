@@ -77,7 +77,7 @@ function initialForm(state, { entry, type, date, fixedId, prefill }) {
     note: prefill?.note ?? "",
     categoryId: null,
     accountId,
-    toAccountId: accounts.some((a) => a.id === prefill?.toAccountId) && prefill.toAccountId !== accountId ? prefill.toAccountId : null,
+    toAccountId: null,
     sourceId: state.sources.length === 1 ? state.sources[0].id : null,
     fixedId,
     paidBy: "me",
@@ -202,7 +202,7 @@ function render(state, form) {
 
 /**
  * Opens the sheet. Pass `entry` to edit; otherwise `type`, `date` and (for a
- * fixed payment) `fixedId` set the starting point. `prefill` ({ amountText, note, accountId, toAccountId })
+ * fixed payment) `fixedId` set the starting point. `prefill` ({ amountText, note, accountId })
  * starts a new entry with values; `onSaved` runs after a successful save.
  */
 export function openEntrySheet({ entry = null, type = "expense", date, fixedId = null, prefill = null, onSaved = null } = {}) {
