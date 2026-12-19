@@ -220,8 +220,8 @@ export function render() {
     })}
     ${hero(m)}
     ${openingNotice(m)}
-    ${accountsCard(m)}
     ${expensesCard(state, m, ui)}
+    ${accountsCard(m)}
     ${countersCard(m)}
     ${incomeCard(state, m, ui)}
     ${fixedCard(state, m)}
