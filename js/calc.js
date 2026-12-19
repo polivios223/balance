@@ -1,7 +1,7 @@
 // All the math. Pure functions over the state; nothing is stored, everything is derived.
 //
 // How a month works: the opening amount already contains that month's salary.
-//   remaining = opening + other income - what was spent
+//   remaining = opening + other income - what was spent (+/- balance adjustments)
 // Totals that are kept apart on purpose:
 //   spent     - money that left the accounts during the month (drives "remaining")
 //   paidByMe  - everything I paid for the month, including items the opening
@@ -45,6 +45,8 @@ function hasUnassigned(entries) {
   return entries.some((e) => !e.accountId && !e.inOpening && (e.type === "income" || e.type === "expense"));
 }
 
+const signedAdjustment = (e) => (e.direction === "down" ? -e.amount : e.amount);
+
 function accountDeltas(state, entries) {
   const deltas = Object.fromEntries(state.accounts.map((a) => [a.id, 0]));
   const move = (id, amount) => {
@@ -54,6 +56,7 @@ function accountDeltas(state, entries) {
     if (e.type === "income") move(e.accountId, e.amount);
     else if (e.type === "expense") move(e.accountId, -e.amount);
     else if (e.type === "fixed" && e.paidBy === "me") move(e.accountId, -e.amount);
+    else if (e.type === "adjust") move(e.accountId, signedAdjustment(e));
     else if (e.type === "transfer") {
       move(e.accountId, -e.amount);
       move(e.toAccountId, e.amount);
@@ -118,6 +121,8 @@ export function monthSummary(state, key) {
   const incomes = entries.filter((e) => e.type === "income");
   const fixedEntries = entries.filter((e) => e.type === "fixed");
   const transfers = entries.filter((e) => e.type === "transfer");
+  const adjustments = entries.filter((e) => e.type === "adjust");
+  const adjusted = sum(adjustments, signedAdjustment);
 
   const knownCategoryIds = new Set(month.categories.map((c) => c.id));
   const byCategory = month.categories.map((category) => {
@@ -179,10 +184,12 @@ export function monthSummary(state, key) {
     fixedPaidParents,
     fixedShare,
     transfers,
+    adjustments,
+    adjusted,
     paidByMe,
     totalCost: variable + fixedShare,
     saved: income - paidByMe,
-    remaining: opening.total + received - spent,
+    remaining: opening.total + received - spent + adjusted,
     accounts,
     unassigned: unassignedFlow(entries),
     entryCount: entries.length,

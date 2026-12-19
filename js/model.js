@@ -19,7 +19,8 @@ import { isISODate, isMonthKey, monthKeyOf, yearOf } from "./format.js";
 
 export const SCHEMA_VERSION = 1;
 export const COLOR_KEYS = Object.freeze(["c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8"]);
-export const ENTRY_TYPES = Object.freeze(["expense", "income", "transfer", "fixed"]);
+export const ENTRY_TYPES = Object.freeze(["expense", "income", "transfer", "fixed", "adjust"]);
+export const DIRECTIONS = Object.freeze(["up", "down"]);
 export const PAID_BY = Object.freeze(["me", "parents"]);
 export const LIMITS = Object.freeze({ name: 40, note: 140, entries: 100_000, list: 200, count: 9999 });
 
@@ -389,6 +390,12 @@ export function normalizeEntry(state, input) {
     if (!hasAccount(input.toAccountId)) fail("Choose the account the money went to.");
     if (input.accountId === input.toAccountId) fail("Choose two different accounts.");
     return { ...base, accountId: input.accountId, toAccountId: input.toAccountId };
+  }
+  if (input.type === "adjust") {
+    // A balance correction: moves one account up or down without counting as income or an expense.
+    if (!hasAccount(input.accountId)) fail("Choose the account to adjust.");
+    if (!DIRECTIONS.includes(input.direction)) fail("Choose whether the balance goes up or down.");
+    return { ...base, accountId: input.accountId, direction: input.direction };
   }
   // fixed
   const year = String(yearOf(key));

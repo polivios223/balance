@@ -3,12 +3,14 @@
 import { icon } from "../icons.js";
 import { monthSummary } from "../calc.js";
 import { addMonths, formatMoney, formatNumber, lastDayOf, monthName, todayISO, toInputText, yearOf } from "../format.js";
-import { addCounter, removeCounter, setCounterCount, updateCounter } from "../model.js";
+import { addCounter, removeCounter, removeEntry, setCounterCount, updateCounter } from "../model.js";
 import { openEntrySheet } from "../sheets/entry.js";
 import { openItemEditor } from "../sheets/item-editor.js";
+import { openCheckSheet } from "../sheets/check-sheet.js";
 import { openCategoriesSheet, openOpeningSheet } from "../sheets/month-sheets.js";
 import { dispatch, getState } from "../store.js";
 import { esc, pct, toast } from "../ui/dom.js";
+import { confirmSheet } from "../ui/sheet.js";
 import { currentMonthKey, getUI, setUI, toggleExpanded } from "../ui/nav.js";
 import { badge, card, emptyRow, entryRow, money, switcher } from "../ui/parts.js";
 
@@ -74,7 +76,9 @@ function accountsCard(m) {
   return card({
     title: "Accounts",
     aside: `<button class="link-btn" data-action="edit-opening">Opening</button>`,
-    body: `<div class="rows">${rows}${unassigned}</div>`,
+    body: `
+      <div class="rows">${rows}${unassigned}</div>
+      <button class="link-btn link-btn--row" data-action="check-balances">${icon("circle-check", { size: 16 })}<span>Check against my real balances</span></button>`,
   });
 }
 
@@ -206,6 +210,18 @@ function transfersCard(state, m) {
   });
 }
 
+function adjustmentsCard(state, m) {
+  if (!m.adjustments.length) return "";
+  const rows = m.adjustments.map((e) => entryRow(state, e, { sign: e.direction === "down" ? "−" : "+" })).join("");
+  return card({
+    title: "Balance adjustments",
+    aside: money(m.adjusted, { signed: true, cls: "card__figure" }),
+    body: `
+      <p class="card__text">Corrections from checking your real balances. They change Remaining, but are not counted as income or expenses.</p>
+      <div class="entries entries--flat">${rows}</div>`,
+  });
+}
+
 export function render() {
   const state = getState();
   const ui = getUI();
@@ -224,6 +240,7 @@ export function render() {
     ${openingNotice(m)}
     ${expensesCard(state, m, ui)}
     ${accountsCard(m)}
+    ${adjustmentsCard(state, m)}
     ${countersCard(m)}
     ${incomeCard(state, m, ui)}
     ${fixedCard(state, m)}
@@ -306,8 +323,20 @@ export const actions = {
     setUI({ tab: "fixed", fixedYear: yearOf(getUI().monthKey) });
     window.scrollTo(0, 0);
   },
-  "edit-entry": (el) => {
+  "check-balances": () => openCheckSheet(getUI().monthKey, defaultDateFor(getUI().monthKey)),
+  "edit-entry": async (el) => {
     const entry = getState().entries.find((e) => e.id === el.dataset.id);
-    if (entry) openEntrySheet({ entry });
+    if (!entry) return;
+    if (entry.type !== "adjust") {
+      openEntrySheet({ entry });
+      return;
+    }
+    const yes = await confirmSheet({
+      title: "Remove this adjustment?",
+      body: "The account goes back to the balance the app worked out without it.",
+      confirmLabel: "Remove",
+      danger: true,
+    });
+    if (yes) run((state) => removeEntry(state, entry.id));
   },
 };

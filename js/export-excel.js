@@ -8,7 +8,7 @@ import { buildXlsx } from "./xlsx.js";
 
 const euros = (cents) => Math.round(cents) / 100;
 const bold = (v) => ({ v, b: true });
-const TYPE_LABEL = { expense: "Expense", income: "Other income", transfer: "Transfer", fixed: "Fixed expense" };
+const TYPE_LABEL = { expense: "Expense", income: "Other income", transfer: "Transfer", fixed: "Fixed expense", adjust: "Balance adjustment" };
 const MONTHS_PER_BAND = 4;
 const BLOCK_WIDTH = 4; // label, expense amount, income amount, spacer
 
@@ -161,6 +161,7 @@ function paymentsSheet(state) {
       if (e.type === "expense") item = state.months[key]?.categories.find((c) => c.id === e.categoryId)?.name ?? "";
       else if (e.type === "income") item = sources.get(e.sourceId) ?? "";
       else if (e.type === "fixed") item = state.years[String(yearOf(key))]?.fixed.find((f) => f.id === e.fixedId)?.name ?? "";
+      else if (e.type === "adjust") item = e.direction === "down" ? "Decrease" : "Increase";
       const paidBy = e.type === "fixed" ? (e.paidBy === "parents" ? "Parents" : "Me") : "";
       const remark = e.inOpening ? "Already in the opening amount" : e.summary ? "Monthly total (imported)" : "";
       return [

@@ -65,7 +65,8 @@ function initialForm(state, { entry, type, date, fixedId, prefill }) {
   }
   const remembered = getPref("lastAccount", null);
   const accounts = activeAccounts(state, null);
-  const accountId = accounts.some((a) => a.id === remembered) ? remembered : accounts[0]?.id ?? null;
+  const wanted = [prefill?.accountId, remembered].find((id) => accounts.some((a) => a.id === id));
+  const accountId = wanted ?? accounts[0]?.id ?? null;
   return {
     editingId: null,
     summary: false,
@@ -201,7 +202,7 @@ function render(state, form) {
 
 /**
  * Opens the sheet. Pass `entry` to edit; otherwise `type`, `date` and (for a
- * fixed payment) `fixedId` set the starting point. `prefill` ({ amountText, note })
+ * fixed payment) `fixedId` set the starting point. `prefill` ({ amountText, note, accountId })
  * starts a new entry with values; `onSaved` runs after a successful save.
  */
 export function openEntrySheet({ entry = null, type = "expense", date, fixedId = null, prefill = null, onSaved = null } = {}) {

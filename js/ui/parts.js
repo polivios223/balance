@@ -73,6 +73,7 @@ function accountName(state, id) {
 export function entryMeta(state, entry) {
   if (entry.inOpening) return "Already in the opening amount";
   if (entry.summary) return "Monthly total (imported)";
+  if (entry.type === "adjust") return `${accountName(state, entry.accountId)} · balance check`;
   if (entry.type === "transfer") return `${accountName(state, entry.accountId)} → ${accountName(state, entry.toAccountId)}`;
   if (entry.type === "fixed" && entry.paidBy === "parents") return "Paid by parents";
   return accountName(state, entry.accountId);
