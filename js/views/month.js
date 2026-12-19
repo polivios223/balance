@@ -56,7 +56,7 @@ function openingNotice(m) {
     </button>`;
 }
 
-function accountsCard(m) {
+function accountsCard(m, open) {
   const visible = m.accounts.filter((a) => !a.account.archived || a.closing !== 0 || a.delta !== 0);
   const rows = visible.map((a) => `
     <div class="row" data-hold="account" data-id="${esc(a.account.id)}">
@@ -74,10 +74,18 @@ function accountsCard(m) {
          <span class="row__end">${money(m.unassigned, { signed: true, cls: "row__value" })}</span>
        </div>`
     : "";
+  const held = visible.reduce((total, a) => total + a.closing, 0) + m.unassigned;
+  const total = `
+    <button class="card__total${open ? " is-open" : ""}" data-action="toggle-accounts" aria-expanded="${open}">
+      <span>In all accounts</span>
+      <span class="card__total-end">${money(held)}<span class="cat__chev">${icon("chevron-down", { size: 18 })}</span></span>
+    </button>`;
+  if (!open) return card({ title: "Accounts", cls: "card--folded", body: total });
   return card({
     title: "Accounts",
     aside: `<button class="link-btn" data-action="edit-opening">Opening</button>`,
     body: `
+      ${total}
       <div class="rows">${rows}${unassigned}</div>
       <button class="link-btn link-btn--row" data-action="check-balances">${icon("circle-check", { size: 16 })}<span>Check against my real balances</span></button>`,
   });
@@ -225,7 +233,7 @@ export function render() {
       ? card({ body: emptyState({ iconName: "receipt", color: "c2", title: `Nothing spent in ${monthName(ui.monthKey)} yet`, text: "Tap + below to add your first expense." }) })
       : ""}
     ${expensesCard(state, m, ui)}
-    ${accountsCard(m)}
+    ${accountsCard(m, ui.accountsOpen)}
     ${countersCard(m)}
     ${incomeCard(state, m, ui)}`;
 }
@@ -352,6 +360,7 @@ export const actions = {
   "this-month": () => setUI({ monthKey: currentMonthKey(), expanded: [] }),
   "toggle-detailed": () => setUI({ detailed: !getUI().detailed, expanded: [] }),
   "toggle-expenses": () => setUI({ expensesOpen: !getUI().expensesOpen }),
+  "toggle-accounts": () => setUI({ accountsOpen: !getUI().accountsOpen }),
   "toggle-category": (el) => toggleExpanded(el.dataset.id),
   "edit-opening": () => openOpeningSheet(getUI().monthKey),
   "edit-categories": () => openCategoriesSheet(getUI().monthKey),
