@@ -1,9 +1,9 @@
 // Entry point: wires the store, the four screens, the tab bar and the "+" button.
 
 import { openEntrySheet } from "./sheets/entry.js";
-import { getState, hasData, load, subscribe } from "./store.js";
+import { canUndo, getState, hasData, load, subscribe, undo } from "./store.js";
 import { getSyncInfo, initSync, onSyncChange } from "./sync/engine.js";
-import { applyDynamicStyles } from "./ui/dom.js";
+import { applyDynamicStyles, toast } from "./ui/dom.js";
 import { onHold, onPinch, onRowSwipe } from "./ui/gestures.js";
 import { bump, capture, motionOff, playEntrance, settle, EASE } from "./ui/motion.js";
 import { currentMonthKey, getUI, initNav, setUI } from "./ui/nav.js";
@@ -92,6 +92,7 @@ function render() {
   tabbar.setActive(ready ? tab : null);
   topbar.update(viewEl);
   paintSync();
+  for (const button of viewEl.querySelectorAll(".undo-btn")) button.hidden = !canUndo();
   for (const button of tabbarEl.querySelectorAll("[data-tab]")) {
     const on = button.dataset.tab === tab;
     button.classList.toggle("is-active", on);
@@ -107,6 +108,10 @@ function onStateChange() {
 }
 
 function runViewAction(target, event) {
+  if (target.dataset.action === "undo") {
+    if (undo()) toast("Undone");
+    return;
+  }
   const handler = activeView().actions?.[target.dataset.action];
   if (handler) handler(target, event);
 }

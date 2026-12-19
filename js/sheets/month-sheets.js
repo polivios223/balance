@@ -12,7 +12,8 @@ import { openItemEditor } from "./item-editor.js";
 
 // ---------- opening balances ----------
 
-export function openOpeningSheet(key) {
+/** `focusId`: the account whose field should be ready for typing. */
+export function openOpeningSheet(key, focusId = null) {
   const state = getState();
   const opening = monthOpening(state, key);
   const accounts = state.accounts.filter((a) => !a.archived || opening.byAccount[a.id] !== 0);
@@ -87,6 +88,15 @@ export function openOpeningSheet(key) {
       <button class="btn btn--primary btn--block" data-action="save">Save opening balances</button>
       ${opening.source === "manual" ? `<button class="btn btn--ghost btn--block" data-action="use-carried">Use last month's remaining amounts instead</button>` : ""}`,
     actions: { save, "use-carried": useCarried },
+    onMount: (sheetEl) => {
+      if (!focusId) return;
+      const field = [...sheetEl.querySelectorAll(".input--amount")].find((input) => input.name === focusId);
+      focusId = null; // only the first time the sheet appears
+      if (!field) return;
+      field.focus({ preventScroll: true });
+      field.select();
+      field.scrollIntoView({ block: "center" });
+    },
     onInput: (el) => {
       if (el.name === "__salary") {
         salaryText = el.value;

@@ -70,7 +70,10 @@ export function switcher({ label, dim = "", sub = "", subAction = "", titleActio
     <header class="page-head">
       <div class="page-head__text">
         <h1 class="page-head__title">${title}</h1>
-        ${subLine}
+        <div class="page-head__subrow">
+          ${subLine}
+          <button class="undo-btn" data-action="undo" aria-label="Undo the last change" hidden>${icon("rotate-ccw", { size: 15 })}<span>Undo</span></button>
+        </div>
       </div>
       <span class="sync-dot" data-sync-dot aria-hidden="true"></span>
       <div class="nav-pill">

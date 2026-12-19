@@ -12,6 +12,10 @@ let prefs = {};
 let loadError = null;
 const listeners = new Set();
 
+// Earlier versions of the data from this visit, newest last, so a change can be taken back.
+const UNDO_LIMIT = 30;
+let history = [];
+
 function readJSON(key) {
   const text = localStorage.getItem(key);
   return text === null ? null : JSON.parse(text);
@@ -62,9 +66,11 @@ export function subscribe(listener) {
  */
 export function dispatch(change) {
   try {
+    const previous = state;
     const next = change(state);
     persist(next);
     state = next;
+    if (previous !== null && next !== previous) history = [...history, previous].slice(-UNDO_LIMIT);
     notify();
     return { ok: true };
   } catch (error) {
@@ -80,8 +86,27 @@ export function dispatch(change) {
   }
 }
 
+export const canUndo = () => history.length > 0;
+
+/** Goes back to the data as it was before the last change. Returns false when there is nothing to undo. */
+export function undo() {
+  if (!history.length) return false;
+  const previous = history[history.length - 1];
+  try {
+    persist(previous);
+  } catch (error) {
+    console.error("Could not undo", error);
+    return false;
+  }
+  history = history.slice(0, -1);
+  state = previous;
+  notify();
+  return true;
+}
+
 /** Replaces everything (first start, import, erase). `next` must already be trusted. */
 export function replaceState(next) {
+  history = [];
   if (next === null) localStorage.removeItem(STATE_KEY);
   else persist(next);
   state = next;

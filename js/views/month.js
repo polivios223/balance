@@ -8,7 +8,7 @@ import { openEntrySheet } from "../sheets/entry.js";
 import { openItemEditor } from "../sheets/item-editor.js";
 import { openCheckSheet } from "../sheets/check-sheet.js";
 import { openCategoriesSheet, openMonthPicker, openOpeningSheet } from "../sheets/month-sheets.js";
-import { dispatch, getState } from "../store.js";
+import { dispatch, getState, undo } from "../store.js";
 import { esc, euro, pct, toast } from "../ui/dom.js";
 import { currentMonthKey, getUI, setUI, toggleExpanded } from "../ui/nav.js";
 import { badge, card, emptyRow, emptyState, entryRow, money, switcher } from "../ui/parts.js";
@@ -59,14 +59,14 @@ function openingNotice(m) {
 function accountsCard(m, open) {
   const visible = m.accounts.filter((a) => !a.account.archived || a.closing !== 0 || a.delta !== 0);
   const rows = visible.map((a) => `
-    <div class="row" data-hold="account" data-id="${esc(a.account.id)}">
+    <button class="row" data-action="edit-opening" data-hold="account" data-id="${esc(a.account.id)}" aria-label="${esc(a.account.name)}: set opening balance">
       ${badge(a.account.icon, a.account.color)}
       <span class="row__name">${esc(a.account.name)}</span>
       <span class="row__end">
         ${money(a.closing, { cls: "row__value" })}
         <span class="row__delta">Opening ${money(a.opening)}</span>
       </span>
-    </div>`).join("");
+    </button>`).join("");
   const unassigned = m.unassigned !== 0
     ? `<div class="row">
          ${badge("circle-help", "c1")}
@@ -83,7 +83,6 @@ function accountsCard(m, open) {
   if (!open) return card({ title: "Accounts", cls: "card--folded", body: total });
   return card({
     title: "Accounts",
-    aside: `<button class="link-btn" data-action="edit-opening">Opening</button>`,
     body: `
       ${total}
       <div class="rows">${rows}${unassigned}</div>
@@ -294,21 +293,19 @@ const findEntry = (id) => getState().entries.find((e) => e.id === id) ?? null;
 
 /** Removes a payment straight away; the message that follows can bring it back. */
 function deleteEntry(id) {
-  const before = getState();
   if (!findEntry(id)) return;
   const result = dispatch((state) => removeEntry(state, id));
   if (!result.ok) {
     toast(result.message, { tone: "error" });
     return;
   }
-  toast("Deleted", { action: { label: "Undo", run: () => run(() => before) } });
+  toast("Deleted", { action: { label: "Undo", run: undo } });
 }
 
 /** Logs the same payment once more, dated for the month on screen. */
 function copyEntry(id) {
   const entry = findEntry(id);
   if (!entry) return;
-  const before = getState();
   const { id: _old, ...fields } = entry;
   const result = dispatch((state) => addEntry(state, { ...fields, date: defaultDateFor(getUI().monthKey) }));
   if (!result.ok) {
@@ -316,7 +313,7 @@ function copyEntry(id) {
     return;
   }
   flashSaved();
-  toast("Added again", { action: { label: "Undo", run: () => run(() => before) } });
+  toast("Added again", { action: { label: "Undo", run: undo } });
 }
 
 /** Menus that open when a row is held down. */
@@ -362,7 +359,7 @@ export const actions = {
   "toggle-expenses": () => setUI({ expensesOpen: !getUI().expensesOpen }),
   "toggle-accounts": () => setUI({ accountsOpen: !getUI().accountsOpen }),
   "toggle-category": (el) => toggleExpanded(el.dataset.id),
-  "edit-opening": () => openOpeningSheet(getUI().monthKey),
+  "edit-opening": (el) => openOpeningSheet(getUI().monthKey, el.dataset.id ?? null),
   "edit-categories": () => openCategoriesSheet(getUI().monthKey),
   "add-counter": () => editCounter(null),
   "edit-counter": (el) => {
