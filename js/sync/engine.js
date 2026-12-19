@@ -2,7 +2,7 @@
 // Data is always saved on the device first; syncing happens around it.
 
 import { getState, replaceState, subscribe } from "../store.js";
-import { ValidationError } from "../model.js";
+import { sanitizeState, ValidationError } from "../model.js";
 import { checkRepo, isValidRepo, isValidToken, readFile, SyncError, writeFile } from "./github.js";
 import { decide, decodePayload, encodePayload } from "./payload.js";
 
@@ -49,6 +49,47 @@ export function onSyncChange(listener) {
   return () => listeners.delete(listener);
 }
 
+/** Sets aside the data that is about to be replaced, so it can be brought back from Settings. */
+function keepSafetyCopy(state) {
+  try {
+    localStorage.setItem(SAFETY_KEY, JSON.stringify({ savedAt: new Date().toISOString(), state }));
+  } catch (error) {
+    console.warn("Could not keep a safety copy", error);
+  }
+}
+
+function readSafetyCopy() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SAFETY_KEY) ?? "null");
+    if (!saved || typeof saved !== "object") return null;
+    const savedAt = typeof saved.savedAt === "string" && !Number.isNaN(Date.parse(saved.savedAt)) ? saved.savedAt : null;
+    return { savedAt, state: sanitizeState(saved.state) };
+  } catch (error) {
+    console.warn("The set-aside copy could not be read", error);
+    return null;
+  }
+}
+
+/** Describes the copy set aside the last time sync replaced this device's data, or null. */
+export function getSafetyCopy() {
+  const copy = readSafetyCopy();
+  return copy && { savedAt: copy.savedAt, entries: copy.state.entries.length, months: Object.keys(copy.state.months).length };
+}
+
+/**
+ * Brings the set-aside copy back and sets the current data aside in its place,
+ * so restoring can itself be undone. When connected, the restored data syncs as the newest.
+ */
+export function restoreSafetyCopy() {
+  const copy = readSafetyCopy();
+  if (!copy) return false;
+  const current = getState();
+  replaceState(copy.state);
+  if (current !== null) keepSafetyCopy(current);
+  else localStorage.removeItem(SAFETY_KEY);
+  return true;
+}
+
 function adopt(state) {
   applyingRemote = true;
   try {
@@ -81,11 +122,7 @@ async function runOnce() {
   if (action === "pull") {
     if (local.hasData && local.dirty) {
       // Newer data elsewhere replaces unsent changes here: keep a copy, just in case.
-      try {
-        localStorage.setItem(SAFETY_KEY, JSON.stringify({ savedAt: new Date().toISOString(), state: getState() }));
-      } catch (error) {
-        console.warn("Could not keep a safety copy", error);
-      }
+      keepSafetyCopy(getState());
     }
     adopt(remote.state);
     saveConfig({ ...config, lastSha: remote.sha, salt: remote.salt, dirty: false, syncedAt: new Date().toISOString() });
@@ -166,11 +203,7 @@ export async function connect({ repo, token, passphrase }, keep) {
   const now = new Date().toISOString();
   const previous = getState();
   if (keep === "synced" && previous !== null) {
-    try {
-      localStorage.setItem(SAFETY_KEY, JSON.stringify({ savedAt: now, state: getState() }));
-    } catch (error) {
-      console.warn("Could not keep a safety copy", error);
-    }
+    keepSafetyCopy(previous);
     adopt(null);
   }
   // "device": pretend the local copy is the newest so it replaces the synced one.

@@ -9,14 +9,14 @@ import {
 } from "../model.js";
 import { openItemEditor } from "../sheets/item-editor.js";
 import { openSyncSheet } from "../sheets/sync-sheet.js";
-import { disconnect, getSyncInfo, isConnected, syncNow } from "../sync/engine.js";
+import { disconnect, getSafetyCopy, getSyncInfo, isConnected, restoreSafetyCopy, syncNow } from "../sync/engine.js";
 import { dispatch, getPref, getState, hasData, replaceState, setPref } from "../store.js";
 import { esc, toast } from "../ui/dom.js";
 import { setUI } from "../ui/nav.js";
 import { badge, card, chip, formError } from "../ui/parts.js";
 import { closeAllSheets, closeSheet, confirmSheet, openSheet, refreshSheet } from "../ui/sheet.js";
 
-export const APP_VERSION = "1.6.2";
+export const APP_VERSION = "1.6.3";
 
 function listRows(items, action, { showArchived = false } = {}) {
   return items.map((item) => `
@@ -170,6 +170,21 @@ function syncStatusLine(info) {
   return when ? `Up to date. Last synced ${when}.` : "Connected.";
 }
 
+const shortWhen = (iso) => (iso
+  ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
+  : "an unknown time");
+
+/** Offered after sync has replaced this device's data with a newer version from elsewhere. */
+function restoreRow() {
+  const copy = getSafetyCopy();
+  if (!copy) return "";
+  return `
+    <button class="row row--tap" data-action="sync-restore">
+      ${badge("rotate-ccw", "c4")}
+      <span class="row__name">Restore previous version<span class="row__hint">What this device had before sync replaced it on ${esc(shortWhen(copy.savedAt))}</span></span>
+    </button>`;
+}
+
 function syncCard() {
   const info = getSyncInfo();
   if (!info.connected) {
@@ -177,7 +192,8 @@ function syncCard() {
       title: "Sync",
       body: `
         <p class="card__text">See the same data on your phone and computer. It is kept in one file in a private GitHub repository of yours, and each device updates it automatically.</p>
-        <button class="btn btn--ghost btn--block" data-action="sync-connect">${icon("repeat", { size: 18 })}<span>Connect sync</span></button>`,
+        <button class="btn btn--ghost btn--block" data-action="sync-connect">${icon("repeat", { size: 18 })}<span>Connect sync</span></button>
+        <div class="rows">${restoreRow()}</div>`,
     });
   }
   return card({
@@ -190,7 +206,8 @@ function syncCard() {
       <div class="btn-row">
         <button class="btn btn--primary" data-action="sync-now" ${info.phase === "syncing" ? "disabled" : ""}>${icon("rotate-ccw", { size: 18 })}<span>Sync now</span></button>
         <button class="btn btn--ghost" data-action="sync-disconnect">Disconnect</button>
-      </div>`,
+      </div>
+      <div class="rows">${restoreRow()}</div>`,
   });
 }
 
@@ -279,6 +296,22 @@ export const actions = {
     if (outcome === "received") toast("Newer data loaded");
     else if (outcome === "sent") toast("Changes synced");
     else if (outcome === "same") toast("Already up to date");
+  },
+  "sync-restore": async () => {
+    const copy = getSafetyCopy();
+    if (!copy) return;
+    const yes = await confirmSheet({
+      title: "Restore the previous version?",
+      body: `This brings back what this device had before sync replaced it on ${shortWhen(copy.savedAt)}: ${copy.entries} entries across ${copy.months} months. ${isConnected() ? "It then syncs to your other devices as the newest version. " : ""}What you see now is set aside, so you can switch back the same way.`,
+      confirmLabel: "Restore",
+    });
+    if (!yes) return;
+    try {
+      if (restoreSafetyCopy()) toast("Previous version restored");
+    } catch (error) {
+      console.error("Could not restore", error);
+      toast("The previous version could not be restored.", { tone: "error" });
+    }
   },
   "sync-disconnect": async () => {
     const yes = await confirmSheet({
