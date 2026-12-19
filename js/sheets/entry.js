@@ -7,7 +7,7 @@ import { addEntry, ensureMonth, removeEntry, updateEntry } from "../model.js";
 import { dispatch, getPref, getState, setPref } from "../store.js";
 import { esc, toast } from "../ui/dom.js";
 import { getUI } from "../ui/nav.js";
-import { chip, formError, segmented } from "../ui/parts.js";
+import { chip, formError, pickTile, segmented } from "../ui/parts.js";
 import { closeSheet, confirmSheet, openSheet, refreshSheet } from "../ui/sheet.js";
 
 const TYPES = [
@@ -107,9 +107,11 @@ function accountChips(state, action, selectedId, excludeId = null) {
     .join("");
 }
 
-function group(label, inner) {
-  return `<div class="field"><span class="field__label">${esc(label)}</span><div class="chips">${inner}</div></div>`;
+function group(label, inner, { tiles = false } = {}) {
+  return `<div class="field"><span class="field__label">${esc(label)}</span><div class="${tiles ? "pick-grid" : "chips"}">${inner}</div></div>`;
 }
+
+const empty = (text) => `<span class="faint pick-grid__empty">${text}</span>`;
 
 function fieldsFor(state, form) {
   // Preview the entry's month so its own category and fixed lists show, without saving anything yet.
@@ -118,23 +120,23 @@ function fieldsFor(state, form) {
 
   if (form.type === "expense") {
     const cats = preview.months[key].categories
-      .map((c) => chip({ action: "pick-category", id: c.id, label: c.name, iconName: c.icon, color: c.color, selected: c.id === form.categoryId }))
+      .map((c) => pickTile({ action: "pick-category", id: c.id, label: c.name, iconName: c.icon, color: c.color, selected: c.id === form.categoryId }))
       .join("");
-    return group("Category", cats || `<span class="faint">This month has no categories yet.</span>`)
+    return group("Category", cats || empty("This month has no categories yet."), { tiles: true })
       + group("Paid from", accountChips(state, "pick-account", form.accountId));
   }
   if (form.type === "income") {
     const sources = state.sources
-      .map((s) => chip({ action: "pick-source", id: s.id, label: s.name, iconName: s.icon, color: s.color, selected: s.id === form.sourceId }))
+      .map((s) => pickTile({ action: "pick-source", id: s.id, label: s.name, iconName: s.icon, color: s.color, selected: s.id === form.sourceId }))
       .join("");
-    return group("Source", sources) + group("Into", accountChips(state, "pick-account", form.accountId));
+    return group("Source", sources, { tiles: true }) + group("Into", accountChips(state, "pick-account", form.accountId));
   }
   if (form.type === "transfer") {
     return group("From", accountChips(state, "pick-account", form.accountId))
       + group("To", accountChips(state, "pick-to", form.toAccountId, form.accountId));
   }
   const fixed = preview.years[String(yearOf(key))].fixed
-    .map((f) => chip({ action: "pick-fixed", id: f.id, label: f.name, iconName: f.icon, color: f.color, selected: f.id === form.fixedId }))
+    .map((f) => pickTile({ action: "pick-fixed", id: f.id, label: f.name, iconName: f.icon, color: f.color, selected: f.id === form.fixedId }))
     .join("");
   const payer = `<div class="field"><span class="field__label">Who paid</span>${segmented({
     action: "pick-payer",
@@ -144,7 +146,7 @@ function fieldsFor(state, form) {
   const from = form.paidBy === "me"
     ? group("Paid from", accountChips(state, "pick-account", form.accountId))
     : `<p class="hint">${icon("info", { size: 16 })}<span>Counts as your expense, but no account balance changes.</span></p>`;
-  return group("Fixed expense", fixed || `<span class="faint">Add fixed expenses on the Fixed tab first.</span>`) + payer + from;
+  return group("Fixed expense", fixed || empty("Add fixed expenses on the Fixed tab first."), { tiles: true }) + payer + from;
 }
 
 function render(state, form) {

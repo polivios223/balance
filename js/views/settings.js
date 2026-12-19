@@ -16,7 +16,7 @@ import { setUI } from "../ui/nav.js";
 import { badge, card, chip, formError } from "../ui/parts.js";
 import { closeAllSheets, closeSheet, confirmSheet, openSheet, refreshSheet } from "../ui/sheet.js";
 
-export const APP_VERSION = "1.4.1";
+export const APP_VERSION = "1.5.0";
 
 function listRows(items, action, { showArchived = false } = {}) {
   return items.map((item) => `
@@ -236,7 +236,7 @@ export function render() {
       title: "Danger zone",
       body: `<button class="btn btn--danger-ghost btn--block" data-action="erase">${icon("trash-2", { size: 18 })}<span>Erase all data</span></button>`,
     })}
-    <p class="footnote">Balance ${APP_VERSION} · Icons by Lucide (ISC)</p>`;
+    <p class="footnote">Balance ${APP_VERSION} · Icons by Phosphor (MIT)</p>`;
 }
 
 export const actions = {

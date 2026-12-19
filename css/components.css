@@ -379,6 +379,68 @@
   color: var(--primary-ink);
 }
 
+/* ---------- picker tiles: icon in a square, name underneath ---------- */
+
+.pick-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px 6px;
+}
+
+.pick-grid__empty {
+  grid-column: 1 / -1;
+}
+
+.pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.pick__tile {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 19px;
+  background: var(--surface-2);
+  color: color-mix(in srgb, var(--tint, var(--c1)) 82%, white);
+  outline: 2px solid transparent;
+  outline-offset: 3px;
+  transition: background-color 0.15s, color 0.15s, outline-color 0.15s, transform 0.12s var(--ease);
+}
+
+.pick:active .pick__tile {
+  transform: scale(0.94);
+}
+
+.pick__label {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: break-word;
+  color: var(--text-2);
+}
+
+.pick.is-selected .pick__tile {
+  background: color-mix(in srgb, var(--tint, var(--c1)) 88%, white);
+  color: #0b0b0d;
+  outline-color: color-mix(in srgb, var(--tint, var(--c1)) 88%, white);
+}
+
+.pick.is-selected .pick__label {
+  color: color-mix(in srgb, var(--tint, var(--c1)) 70%, white);
+}
+
 /* ---------- form fields ---------- */
 
 .field {
@@ -739,9 +801,19 @@
   transition: background-color 0.2s, color 0.2s;
 }
 
+.tab .icon {
+  color: color-mix(in srgb, var(--tint, var(--c1)) 80%, white);
+  opacity: 0.8;
+  transition: opacity 0.2s;
+}
+
 .tab.is-active {
   background: rgba(255, 255, 255, 0.13);
   color: var(--text);
+}
+
+.tab.is-active .icon {
+  opacity: 1;
 }
 
 .fab {

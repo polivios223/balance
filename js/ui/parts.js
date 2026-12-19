@@ -87,6 +87,15 @@ export function chip({ action, id, label, iconName = "", color = "", selected = 
   return `<button class="chip${selected ? " is-selected" : ""}" data-action="${action}" data-id="${esc(id)}" aria-pressed="${selected}">${mark}<span>${esc(label)}</span></button>`;
 }
 
+/** A square tile with the name underneath, for picking one of a few things at a glance. */
+export function pickTile({ action, id, label, iconName, color, selected = false }) {
+  return `
+    <button class="pick ${tint(color)}${selected ? " is-selected" : ""}" data-action="${action}" data-id="${esc(id)}" aria-pressed="${selected}">
+      <span class="pick__tile">${icon(iconName, { size: 28 })}</span>
+      <span class="pick__label">${esc(label)}</span>
+    </button>`;
+}
+
 export function segmented({ action, options, value }) {
   const buttons = options
     .map((o) => `<button class="seg__btn${o.value === value ? " is-selected" : ""}" data-action="${action}" data-id="${esc(o.value)}" aria-pressed="${o.value === value}">${esc(o.label)}</button>`)

@@ -22,12 +22,18 @@ export function defaultDateFor(key) {
 
 function hero(m) {
   return `
-    <section class="hero">
+    <section class="hero hero--center">
       <span class="hero__label">Remaining</span>
       <span class="hero__value">${formatMoney(m.remaining)}</span>
-      <dl class="hero__stats hero__stats--ends">
-        <div><dt>Opening</dt><dd class="num">${formatMoney(m.opening.total)}</dd></div>
-        <div><dt>Expenses</dt><dd class="num">${formatMoney(m.spent)}</dd></div>
+      <dl class="hero__pills">
+        <div class="hero-pill tint-c1">
+          <span class="hero-pill__icon">${icon("wallet", { size: 20 })}</span>
+          <span class="hero-pill__text"><dt>Opening</dt><dd class="num">${formatMoney(m.opening.total)}</dd></span>
+        </div>
+        <div class="hero-pill tint-c2">
+          <span class="hero-pill__icon">${icon("receipt", { size: 20 })}</span>
+          <span class="hero-pill__text"><dt>Expenses</dt><dd class="num">${formatMoney(m.spent)}</dd></span>
+        </div>
       </dl>
     </section>`;
 }
