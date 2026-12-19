@@ -192,3 +192,40 @@ export function onSheetPull(root, { canPull, onRelease }) {
     }
   }, true);
 }
+
+const span = (touches) => Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
+
+/**
+ * Two fingers moving together or apart on `root`. While they move, onMove(ratio)
+ * gets the current distance over the starting one (below 1: pinched together);
+ * onEnd(ratio, point) gets the last ratio and the midpoint between the fingers.
+ */
+export function onPinch(root, { canPinch, onMove, onEnd }) {
+  let pinch = null;
+  root.addEventListener("touchstart", (event) => {
+    if (event.touches.length !== 2 || !canPinch()) {
+      if (event.touches.length > 2) pinch = null;
+      return;
+    }
+    const [a, b] = event.touches;
+    pinch = { start: Math.max(1, span(event.touches)), ratio: 1, point: { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 } };
+  }, { passive: true });
+  root.addEventListener("touchmove", (event) => {
+    if (!pinch || event.touches.length !== 2) return;
+    if (event.cancelable) event.preventDefault();
+    pinch.ratio = span(event.touches) / pinch.start;
+    onMove(pinch.ratio);
+  }, { passive: false });
+  const finish = () => {
+    if (!pinch) return;
+    const done = pinch;
+    pinch = null;
+    onEnd(done.ratio, done.point);
+  };
+  root.addEventListener("touchend", finish, { passive: true });
+  root.addEventListener("touchcancel", finish, { passive: true });
+  // Safari's own pinch would zoom the whole page instead.
+  for (const type of ["gesturestart", "gesturechange"]) {
+    root.addEventListener(type, (event) => event.preventDefault());
+  }
+}

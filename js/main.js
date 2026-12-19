@@ -4,8 +4,8 @@ import { openEntrySheet } from "./sheets/entry.js";
 import { getState, hasData, load, subscribe } from "./store.js";
 import { getSyncInfo, initSync, onSyncChange } from "./sync/engine.js";
 import { applyDynamicStyles } from "./ui/dom.js";
-import { onHold, onRowSwipe } from "./ui/gestures.js";
-import { bump, capture, playEntrance, settle } from "./ui/motion.js";
+import { onHold, onPinch, onRowSwipe } from "./ui/gestures.js";
+import { bump, capture, motionOff, playEntrance, settle, EASE } from "./ui/motion.js";
 import { currentMonthKey, getUI, initNav, setUI } from "./ui/nav.js";
 import { closeAllSheets, refreshSheet, isSheetOpen } from "./ui/sheet.js";
 import { initTabbar } from "./ui/tabbar.js";
@@ -25,9 +25,35 @@ const topbar = initTopbar(document.getElementById("topbar"));
 const syncbarEl = document.getElementById("syncbar");
 let paintedTab = null;
 let paintedPlace = null;
+let paintedOverview = false;
+
+const tileOf = (key) => viewEl.querySelector(`.year-tile[data-id="${key}"]`);
+
+/** Where a month's tile sits, as a transform origin for the screen. */
+function originOf(tile) {
+  if (!tile) return "50% 30%";
+  const box = tile.getBoundingClientRect();
+  const frame = viewEl.getBoundingClientRect();
+  return `${box.left + box.width / 2 - frame.left}px ${box.top + box.height / 2 - frame.top}px`;
+}
+
+/** Zooms between one month and its year, towards or out of that month's tile, as a calendar does. */
+function playZoom(toOverview, origin) {
+  viewEl.classList.remove("view--next", "view--prev");
+  viewEl.classList.add("view--still");
+  if (motionOff()) return;
+  viewEl.style.transformOrigin = toOverview ? originOf(tileOf(getUI().monthKey)) : origin;
+  const from = toOverview ? "scale(2.4)" : "scale(0.32)";
+  const run = viewEl.animate([{ transform: from, opacity: 0 }, { transform: "scale(1)", opacity: 1 }], { duration: 420, easing: EASE });
+  const done = () => {
+    viewEl.style.transformOrigin = "";
+  };
+  run.onfinish = done;
+  run.oncancel = done;
+}
 
 // Where in time each screen is, so moving to another month or year can slide the right way.
-const PLACE = { month: (ui) => ui.monthKey, year: (ui) => ui.year, fixed: (ui) => ui.fixedYear };
+const PLACE = { month: (ui) => (ui.monthsOverview ? `all-${ui.monthKey.slice(0, 4)}` : ui.monthKey), year: (ui) => ui.year, fixed: (ui) => ui.fixedYear };
 
 /** Shows the state of sync beside the page title and as a line at the very top. */
 function paintSync() {
@@ -48,14 +74,21 @@ function render() {
   const place = ready ? PLACE[tab]?.(getUI()) ?? null : null;
   const entering = tab !== paintedTab;
   const moved = !entering && place !== paintedPlace && paintedPlace !== null;
+  const overview = ready && tab === "month" && getUI().monthsOverview;
+  const zoomed = !entering && overview !== paintedOverview;
+  const zoomOrigin = zoomed && !overview ? originOf(tileOf(getUI().monthKey)) : "";
   const before = capture(viewEl, getState());
   viewEl.innerHTML = activeView().render();
   applyDynamicStyles(viewEl);
-  // Replay an entrance only when the screen changes, or slides to another month or year.
-  playEntrance(viewEl, entering ? "in" : moved ? (place > paintedPlace ? "next" : "prev") : null);
+  // Replay an entrance only when the screen changes, zooms, or slides to another month or year.
+  if (zoomed) {
+    playZoom(overview, zoomOrigin);
+    window.scrollTo(0, 0);
+  } else playEntrance(viewEl, entering ? "in" : moved ? (place > paintedPlace ? "next" : "prev") : null);
   settle(viewEl, before, { entering: entering || moved });
   paintedTab = tab;
   paintedPlace = place;
+  paintedOverview = overview;
   tabbar.setActive(ready ? tab : null);
   topbar.update(viewEl);
   paintSync();
@@ -95,7 +128,9 @@ viewEl.addEventListener("keydown", (event) => {
 tabbarEl.addEventListener("click", (event) => {
   const tabButton = event.target.closest("[data-tab]");
   if (tabButton) {
-    if (tabButton.dataset.tab !== getUI().tab) {
+    if (tabButton.dataset.tab === "month" && getUI().tab === "month" && getUI().monthsOverview) {
+      setUI({ monthsOverview: false });
+    } else if (tabButton.dataset.tab !== getUI().tab) {
       setUI({ tab: tabButton.dataset.tab });
       window.scrollTo(0, 0);
       tabbar.expand();
@@ -108,6 +143,33 @@ tabbarEl.addEventListener("click", (event) => {
     const key = ui.tab === "month" ? ui.monthKey : currentMonthKey();
     openEntrySheet({ type: ui.tab === "fixed" ? "fixed" : "expense", date: monthView.defaultDateFor(key) });
   }
+});
+
+// Two fingers on the Month screen: together for the whole year, apart to go back into a month.
+const PINCH_OUT = 0.82;
+const PINCH_IN = 1.18;
+onPinch(viewEl, {
+  canPinch: () => hasData() && getUI().tab === "month" && !isSheetOpen(),
+  onMove: (ratio) => {
+    if (motionOff()) return;
+    const scale = Math.max(0.72, Math.min(1.22, ratio));
+    viewEl.style.transform = `scale(${scale.toFixed(3)})`;
+  },
+  onEnd: (ratio, point) => {
+    const scale = Math.max(0.72, Math.min(1.22, ratio));
+    viewEl.style.transform = "";
+    const ui = getUI();
+    if (!ui.monthsOverview && ratio < PINCH_OUT) {
+      setUI({ monthsOverview: true });
+      return;
+    }
+    if (ui.monthsOverview && ratio > PINCH_IN) {
+      const tile = document.elementFromPoint(point.x, point.y)?.closest?.(".year-tile");
+      setUI({ monthsOverview: false, monthKey: tile?.dataset.id ?? ui.monthKey, expanded: [] });
+      return;
+    }
+    if (!motionOff() && scale !== 1) viewEl.animate([{ transform: `scale(${scale})` }, { transform: "scale(1)" }], { duration: 240, easing: EASE });
+  },
 });
 
 onRowSwipe(viewEl);

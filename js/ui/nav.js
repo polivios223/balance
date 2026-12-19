@@ -9,6 +9,7 @@ const today = todayISO();
 let ui = {
   tab: "month",
   monthKey: monthKeyOf(today),
+  monthsOverview: false, // the Month screen zoomed out to its whole year
   year: yearOf(monthKeyOf(today)),
   fixedYear: yearOf(monthKeyOf(today)),
   detailed: false,
@@ -52,6 +53,6 @@ export function toggleExpanded(id) {
 }
 
 export function goToMonth(monthKey) {
-  setUI({ tab: "month", monthKey, expanded: [] });
+  setUI({ tab: "month", monthKey, monthsOverview: false, expanded: [] });
   window.scrollTo(0, 0);
 }

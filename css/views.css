@@ -1244,3 +1244,63 @@ button.cat__head:active {
   gap: 16px;
   margin-bottom: 10px;
 }
+
+/* ---------- the Month screen zoomed out to its year ---------- */
+
+.view {
+  touch-action: pan-y; /* two fingers belong to the app, not to page zoom */
+}
+
+.year-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.year-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 104px;
+  padding: 12px 12px 10px;
+  border-radius: var(--r-lg);
+  background: linear-gradient(180deg, var(--surface-top), var(--surface-low));
+  box-shadow: var(--edge);
+  text-align: left;
+  transition: transform 0.14s var(--ease);
+}
+
+.year-tile:active {
+  transform: scale(0.95);
+}
+
+.year-tile__name {
+  margin-bottom: auto;
+  font-size: var(--fs-lg);
+  font-weight: 700;
+}
+
+.year-tile__value {
+  font-family: var(--font-num);
+  font-size: var(--fs-md);
+  font-weight: 700;
+}
+
+.year-tile__sub {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.year-tile.is-empty .year-tile__name {
+  color: var(--text-3);
+}
+
+.year-tile.is-today .year-tile__name {
+  color: var(--negative);
+}
+
+.year-tile.is-selected {
+  box-shadow: var(--edge), inset 0 0 0 1.5px rgba(255, 255, 255, 0.55);
+}

@@ -1,8 +1,8 @@
 // The Month screen: the note the user used to keep by hand, calculated.
 
 import { icon } from "../icons.js";
-import { monthSummary } from "../calc.js";
-import { addMonths, formatMoney, formatNumber, lastDayOf, monthName, todayISO, toInputText, yearOf } from "../format.js";
+import { monthSummary, yearSummary } from "../calc.js";
+import { addMonths, formatMoney, formatNumber, formatWholeEuros, lastDayOf, monthLabel, monthName, shortMonth, todayISO, toInputText, yearOf } from "../format.js";
 import { addCounter, addEntry, removeCounter, removeEntry, setCounterCount, updateCounter } from "../model.js";
 import { openEntrySheet } from "../sheets/entry.js";
 import { openItemEditor } from "../sheets/item-editor.js";
@@ -181,9 +181,32 @@ function incomeCard(state, m, ui) {
   });
 }
 
+/** The Month screen zoomed out: all twelve months of the year, each with what was left and what was spent. */
+function overview(state, ui) {
+  const year = yearOf(ui.monthKey);
+  const current = currentMonthKey();
+  const tiles = yearSummary(state, year, current).months.map((m) => {
+    const cls = `${m.key === ui.monthKey ? " is-selected" : ""}${m.key === current ? " is-today" : ""}${m.active ? "" : " is-empty"}`;
+    const figures = m.active
+      ? `<span class="year-tile__value num${m.remaining < 0 ? " neg" : ""}">${formatWholeEuros(m.remaining)}</span>
+         <span class="year-tile__sub num">−${formatWholeEuros(m.spent)}</span>`
+      : `<span class="year-tile__value faint">—</span><span class="year-tile__sub">&nbsp;</span>`;
+    return `
+      <button class="year-tile${cls}" data-action="open-month" data-id="${m.key}" aria-label="${esc(monthLabel(m.key))}">
+        <span class="year-tile__name">${esc(shortMonth(m.key))}</span>
+        ${figures}
+      </button>`;
+  }).join("");
+  return `
+    ${switcher({ label: String(year), sub: "Left and spent each month", prevAction: "prev-overview-year", nextAction: "next-overview-year" })}
+    <div class="year-grid">${tiles}</div>
+    <p class="footnote">Tap a month, or spread two fingers, to open it.</p>`;
+}
+
 export function render() {
   const state = getState();
   const ui = getUI();
+  if (ui.monthsOverview) return overview(state, ui);
   const m = monthSummary(state, ui.monthKey);
   const isCurrent = ui.monthKey === currentMonthKey();
   return `
@@ -318,6 +341,9 @@ export const holds = {
 };
 
 export const actions = {
+  "open-month": (el) => setUI({ monthKey: el.dataset.id, monthsOverview: false, expanded: [] }),
+  "prev-overview-year": () => setUI({ monthKey: addMonths(getUI().monthKey, -12) }),
+  "next-overview-year": () => setUI({ monthKey: addMonths(getUI().monthKey, 12) }),
   "pick-month": () => openMonthPicker(getUI().monthKey, (monthKey) => setUI({ monthKey, expanded: [] })),
   "delete-entry": (el) => deleteEntry(el.dataset.id),
   "copy-entry": (el) => copyEntry(el.dataset.id),
