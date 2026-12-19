@@ -2,7 +2,7 @@
 // and settle each difference as a forgotten entry or as a plain balance adjustment.
 
 import { monthSummary } from "../calc.js";
-import { formatMoney, monthName, parseAmount, toInputText } from "../format.js";
+import { formatMoney, formatSigned, monthKeyOf, monthName, parseAmount, toInputText } from "../format.js";
 import { addEntry } from "../model.js";
 import { dispatch, getState } from "../store.js";
 import { esc, toast } from "../ui/dom.js";
@@ -44,6 +44,25 @@ export function openCheckSheet(key, date) {
     openEntrySheet({ type: row.diff > 0 ? "income" : "expense", date, prefill: { amountText: toInputText(amount), accountId: id } });
   };
 
+  // Adjustments are not listed on the month page; this is the one place to take them back.
+  const undoAll = () => {
+    const result = dispatch((state) => ({
+      ...state,
+      entries: state.entries.filter((e) => !(e.type === "adjust" && monthKeyOf(e.date) === key)),
+    }));
+    if (result.ok) toast("Adjustments removed");
+  };
+
+  const adjustedLine = () => {
+    const m = monthSummary(getState(), key);
+    if (!m.adjustments.length) return "";
+    return `
+      <div class="check__adjusted">
+        <span>Adjusted this month <span class="num">${formatSigned(m.adjusted)}</span></span>
+        <button class="link-btn" data-action="undo-adjustments">Undo</button>
+      </div>`;
+  };
+
   const difference = (row) => {
     if (row.real === null) return `<p class="check__note neg">Not a valid amount.</p>`;
     if (row.diff === 0) return "";
@@ -76,6 +95,7 @@ export function openCheckSheet(key, date) {
     return `
       <p class="sheet__text">Type what each account really holds right now. Where it differs from the app, log what you forgot, or just adjust the balance. An adjustment is not counted as income or an expense, which suits investments that moved.</p>
       <div class="check">${list}</div>
+      ${adjustedLine()}
       ${formError(error)}
       <p class="check__status${open ? "" : " pos"}" aria-live="polite">${open ? `${open} ${open === 1 ? "account differs" : "accounts differ"}` : "Everything matches."}</p>
       <button class="btn btn--primary btn--block" data-action="sheet-close">Done</button>`;
@@ -87,6 +107,7 @@ export function openCheckSheet(key, date) {
     render,
     actions: {
       adjust: (el) => settle(el.dataset.id, "adjust"),
+      "undo-adjustments": undoAll,
       "as-expense": (el) => settle(el.dataset.id, "entry"),
       "as-income": (el) => settle(el.dataset.id, "entry"),
     },
