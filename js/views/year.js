@@ -1,8 +1,8 @@
 // The Year screen: where the money came from, where it went, month by month and by category.
 
-import { yearSummary } from "../calc.js";
+import { investmentYear, yearSummary } from "../calc.js";
 import { icon } from "../icons.js";
-import { formatMoney, formatWholeEuros, monthKeyOf, monthName, shortMonth, yearOf } from "../format.js";
+import { formatMoney, formatSigned, formatWholeEuros, lastDayOf, monthKeyOf, monthName, shortMonth, todayISO, yearOf } from "../format.js";
 import { openEntrySheet } from "../sheets/entry.js";
 import { getState } from "../store.js";
 import { esc, pct } from "../ui/dom.js";
@@ -103,6 +103,88 @@ function openParentsSheet(year) {
   });
 }
 
+const wholeSigned = (cents) => formatSigned(Math.round(cents / 100) * 100);
+const tone = (cents) => (cents > 0 ? " pos" : cents < 0 ? " neg" : "");
+
+/** One investment account: balances, deposits and profit or loss for each month of the year. */
+function investmentCard(state, account, year, open) {
+  const inv = investmentYear(state, account.id, year);
+  if (!inv.hasData) return "";
+  const dash = `<td>—</td>`;
+  const rows = inv.rows.map((r) => {
+    if (!r.known) return `<tr class="is-empty"><th scope="row">${shortMonth(r.key)}</th>${dash.repeat(4)}</tr>`;
+    return `
+      <tr data-action="invest-month" data-id="${r.key}" data-account="${esc(account.id)}" tabindex="0" role="button" aria-label="${esc(account.name)} in ${monthName(r.key)}">
+        <th scope="row">${shortMonth(r.key)}</th>
+        <td class="num">${formatWholeEuros(r.opening)}</td>
+        <td class="num">${r.closing === null ? "—" : formatWholeEuros(r.closing)}</td>
+        <td class="num">${r.deposits === 0 ? "0 €" : wholeSigned(r.deposits).replace("+", "")}</td>
+        <td class="num${r.net === null ? "" : tone(r.net)}">${r.net === null ? "—" : wholeSigned(r.net)}</td>
+      </tr>`;
+  }).join("");
+  const stat = (label, value, cls = "") => `<div><dt>${label}</dt><dd class="num${cls}">${value}</dd></div>`;
+  return foldCard({
+    title: account.name,
+    aside: `<span class="card__figure num${tone(inv.net)}">${wholeSigned(inv.net)}</span>`,
+    open,
+    action: "toggle-invest",
+    body: `
+      <dl class="invest-stats">
+        ${stat("Profit or loss", wholeSigned(inv.net), tone(inv.net))}
+        ${stat("Deposits", formatWholeEuros(inv.deposits))}
+        ${stat("Start of year", formatWholeEuros(inv.start))}
+        ${stat("Latest balance", inv.end === null ? "—" : formatWholeEuros(inv.end))}
+      </dl>
+      <table class="table table--dense">
+        <thead><tr><th scope="col">Month</th><th scope="col">Opening</th><th scope="col">Closing</th><th scope="col">Deposits</th><th scope="col">Net</th></tr></thead>
+        <tbody>${rows}</tbody>
+        <tfoot><tr><th scope="row">Total</th><td></td><td></td><td class="num">${formatWholeEuros(inv.deposits)}</td><td class="num${tone(inv.net)}">${wholeSigned(inv.net)}</td></tr></tfoot>
+      </table>
+      <p class="card__text faint invest-note">Closing is the next month's opening balance. Net is closing minus opening minus deposits. Tap a month to see or add its deposits.</p>`,
+  });
+}
+
+/** The money that went into or out of an investment account in one month, with a way to add a deposit. */
+function openInvestMonthSheet(accountId, key) {
+  const render = () => {
+    const state = getState();
+    const account = state.accounts.find((a) => a.id === accountId);
+    const row = investmentYear(state, accountId, yearOf(key)).rows.find((r) => r.key === key);
+    if (!account || !row?.known) return `<p class="sheet__text">Nothing to show for this month.</p>`;
+    const list = row.flows.length
+      ? `<div class="entries entries--flat">${row.flows.map((e) => entryRow(state, e)).join("")}</div>`
+      : `<p class="sheet__text faint">No deposits logged this month.</p>`;
+    return `
+      <dl class="invest-stats">
+        <div><dt>Opening</dt><dd class="num">${formatMoney(row.opening)}</dd></div>
+        <div><dt>Closing</dt><dd class="num">${row.closing === null ? "—" : formatMoney(row.closing)}</dd></div>
+        <div><dt>Deposits</dt><dd class="num">${formatMoney(row.deposits)}</dd></div>
+        <div><dt>Net change</dt><dd class="num${row.net === null ? "" : tone(row.net)}">${row.net === null ? "—" : formatSigned(row.net)}</dd></div>
+      </dl>
+      ${list}
+      <button class="btn btn--ghost btn--block" data-action="add-deposit">${icon("plus", { size: 18 })}<span>Add a deposit</span></button>
+      <p class="sheet__text faint invest-note">A deposit is a transfer from another account into ${esc(account.name)}. To change the opening or closing balance, edit the opening balances of this month or the next.</p>`;
+  };
+  const account = getState().accounts.find((a) => a.id === accountId);
+  openSheet({
+    title: `${account?.name ?? "Investments"} · ${monthName(key)}`,
+    tall: true,
+    render,
+    actions: {
+      "edit-entry": (el) => {
+        const entry = getState().entries.find((e) => e.id === el.dataset.id);
+        if (entry) openEntrySheet({ entry });
+      },
+      "add-deposit": () => {
+        const today = todayISO();
+        const date = monthKeyOf(today) === key ? today : lastDayOf(key);
+        const from = getState().accounts.find((a) => !a.archived && a.id !== accountId);
+        openEntrySheet({ type: "transfer", date, prefill: { accountId: from?.id, toAccountId: accountId } });
+      },
+    },
+  });
+}
+
 function monthTable(y, open) {
   const rows = y.months.map((m) => {
     if (!m.active) {
@@ -161,12 +243,16 @@ export function render() {
   if (y.activeCount === 0) {
     return `${head}${card({ body: emptyRow(`Nothing logged in ${ui.year} yet.`) })}`;
   }
+  const state = getState();
+  const investments = state.accounts.filter((a) => a.invest)
+    .map((account) => investmentCard(state, account, ui.year, ui.yearInvestOpen)).join("");
   return `
     ${head}
     ${incomeCard(y)}
     ${expensesCard(y)}
     ${monthTable(y, ui.yearMonthsOpen)}
-    ${categoriesCard(y, ui.yearCategoriesOpen)}`;
+    ${categoriesCard(y, ui.yearCategoriesOpen)}
+    ${investments}`;
 }
 
 export const actions = {
@@ -176,4 +262,6 @@ export const actions = {
   "toggle-categories": () => setUI({ yearCategoriesOpen: !getUI().yearCategoriesOpen }),
   "open-month": (el) => goToMonth(el.dataset.id),
   "parents-detail": () => openParentsSheet(getUI().year),
+  "toggle-invest": () => setUI({ yearInvestOpen: !getUI().yearInvestOpen }),
+  "invest-month": (el) => openInvestMonthSheet(el.dataset.account, el.dataset.id),
 };
