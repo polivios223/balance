@@ -250,6 +250,13 @@ export function yearSummary(state, year, currentKey = null) {
   const averageVariable = basis.length ? Math.round(sum(basis, (m) => m.variable) / basis.length) : 0;
 
   const income = sum(active, (m) => m.income);
+  const salary = sum(active, (m) => m.salary);
+  const sourceTotals = new Map();
+  for (const month of active) {
+    for (const row of month.bySource) {
+      sourceTotals.set(row.source.id, { source: row.source, total: (sourceTotals.get(row.source.id)?.total ?? 0) + row.total });
+    }
+  }
   const paidByMe = sum(active, (m) => m.paidByMe);
   const variable = sum(active, (m) => m.variable);
   return {
@@ -257,6 +264,8 @@ export function yearSummary(state, year, currentKey = null) {
     months,
     activeCount: active.length,
     income,
+    salary,
+    bySource: [...sourceTotals.values()],
     paidByMe,
     variable,
     saved: income - paidByMe,

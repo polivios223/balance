@@ -26,6 +26,18 @@ export function card({ title = "", aside = "", body, cls = "" }) {
   return `<section class="card ${cls}">${head}${body}</section>`;
 }
 
+/** A card that folds down to its header. Tapping the header runs `action`. */
+export function foldCard({ title, aside = "", open, action, body }) {
+  return `
+    <section class="card card--fold${open ? " is-open" : ""}">
+      <button class="card__head card__head--fold" data-action="${action}" aria-expanded="${open}">
+        <h2 class="card__title">${esc(title)}</h2>
+        <span class="card__aside">${aside}<span class="cat__chev">${icon("chevron-down", { size: 18 })}</span></span>
+      </button>
+      ${open ? body : ""}
+    </section>`;
+}
+
 export function emptyRow(text) {
   return `<p class="empty">${esc(text)}</p>`;
 }

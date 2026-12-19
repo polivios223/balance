@@ -1,82 +1,64 @@
-// The Year screen: what the year cost, month by month and by category.
+// The Year screen: where the money came from, where it went, month by month and by category.
 
 import { yearSummary } from "../calc.js";
-import { formatMoney, formatWholeEuros, monthName, shortMonth } from "../format.js";
+import { formatWholeEuros, monthName, shortMonth } from "../format.js";
 import { getState } from "../store.js";
-import { groupedColumns, lineChart } from "../ui/chart.js";
 import { esc, pct } from "../ui/dom.js";
 import { currentMonthKey, getUI, goToMonth, setUI } from "../ui/nav.js";
-import { badge, card, emptyRow, money, switcher } from "../ui/parts.js";
+import { badge, card, emptyRow, foldCard, money, switcher } from "../ui/parts.js";
 
-const toEuros = (cents) => cents / 100;
+// Parts take colours in a fixed order; anything past the last slot is grouped.
+const SLOTS = ["c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8"];
 
-function tile(label, value, note) {
-  return `
-    <div class="tile">
-      <span class="tile__label">${esc(label)}</span>
-      <span class="tile__value">${value}</span>
-      <span class="tile__note">${esc(note)}</span>
-    </div>`;
+function withColours(parts, restLabel) {
+  if (parts.length <= SLOTS.length) return parts.map((part, i) => ({ ...part, color: SLOTS[i] }));
+  const kept = parts.slice(0, SLOTS.length - 1);
+  const rest = parts.slice(SLOTS.length - 1).reduce((total, part) => total + part.total, 0);
+  return [...kept, { name: restLabel, total: rest }].map((part, i) => ({ ...part, color: SLOTS[i] }));
 }
 
-function tiles(y) {
-  const months = `${y.activeCount} ${y.activeCount === 1 ? "month" : "months"} logged`;
-  return `
-    <div class="tiles">
-      ${tile("Total income", formatWholeEuros(y.income), months)}
-      ${tile("Total expenses", formatWholeEuros(y.expensesLogged), "Fixed expenses included")}
-      ${tile("Paid by me", formatWholeEuros(y.paidByMe), "Everyday and fixed")}
-      ${tile("Paid by parents", formatWholeEuros(y.parentsCovered), "Fixed expenses")}
-    </div>`;
-}
-
-function readout(month, parts) {
-  const items = parts.map((p) =>
-    `<span class="readout__item">${p.key ? `<span class="swatch-key ${p.key}"></span>` : ""}<span class="muted">${esc(p.label)}</span> <span class="num">${p.value}</span></span>`).join("");
-  return `<div class="readout" aria-live="polite"><span class="readout__month">${esc(monthName(month.key))}</span>${items}</div>`;
-}
-
-function flowChart(y, selected) {
-  const month = y.months.find((m) => m.key === selected);
-  const legend = `
-    <div class="legend">
-      <span class="legend__item"><span class="swatch-key series-1"></span>Income</span>
-      <span class="legend__item"><span class="swatch-key series-2"></span>Paid by me</span>
-    </div>`;
+/** One total, a bar split into its parts, and each part named with its amount and share. */
+function breakdown({ label, total, iconName, color, parts }) {
+  const shares = parts.map((part) => `${part.name} ${formatWholeEuros(part.total)}`).join(", ");
+  const bar = parts
+    .filter((part) => part.total > 0)
+    .map((part) => `<span class="breakdown__seg tint-${part.color}" data-w="${pct(part.total, total).toFixed(1)}"></span>`)
+    .join("");
+  const rows = parts.map((part) => `
+    <div class="breakdown__row tint-${part.color}">
+      <span class="breakdown__dot"></span>
+      <span class="breakdown__name">${esc(part.name)}</span>
+      <span class="breakdown__share num">${total > 0 ? `${pct(part.total, total).toFixed(0)}%` : "—"}</span>
+      <span class="breakdown__amount num">${formatWholeEuros(part.total)}</span>
+    </div>`).join("");
   return card({
-    title: "Income and spending",
-    aside: legend,
     body: `
-      ${readout(month, [
-        { key: "series-1", label: "Income", value: formatMoney(month.income) },
-        { key: "series-2", label: "Paid", value: formatMoney(month.paidByMe) },
-      ])}
-      ${groupedColumns({
-        points: y.months.map((m) => ({ key: m.key, a: toEuros(m.income), b: toEuros(m.paidByMe) })),
-        selected,
-        action: "chart-month",
-        label: `Income and money paid for each month of ${y.year}`,
-      })}`,
+      <div class="breakdown__head">
+        ${badge(iconName, color, { size: "lg" })}
+        <div><span class="breakdown__label">${esc(label)}</span><span class="breakdown__total num">${formatWholeEuros(total)}</span></div>
+      </div>
+      <div class="breakdown__bar" role="img" aria-label="${esc(`${label}: ${shares}`)}">${bar}</div>
+      <div class="breakdown__rows">${rows}</div>`,
   });
 }
 
-function balanceChart(y, selected) {
-  const points = y.months.map((m) => ({
-    key: m.key,
-    value: m.opening.source === "manual" ? toEuros(m.opening.total) : null,
-  }));
-  if (points.filter((p) => p.value !== null).length < 2) return "";
-  const month = y.months.find((m) => m.key === selected);
-  const value = month.opening.source === "manual" ? formatMoney(month.opening.total) : "not set";
-  return card({
-    title: "Money at the start of each month",
-    body: `
-      ${readout(month, [{ key: "series-1", label: "Opening", value }])}
-      ${lineChart({ points, selected, action: "chart-month", label: `Total opening balance for each month of ${y.year}` })}`,
-  });
+function incomeCard(y) {
+  const parts = withColours(
+    [{ name: "Salary", total: y.salary }, ...y.bySource.map((row) => ({ name: row.source.name, total: row.total }))],
+    "More sources",
+  );
+  return breakdown({ label: "Total income", total: y.income, iconName: "arrow-down-left", color: "c3", parts });
 }
 
-function monthTable(y) {
+function expensesCard(y) {
+  const parts = withColours([
+    { name: "Paid by me", total: y.paidByMe },
+    { name: "Paid by parents", total: y.parentsCovered },
+  ]);
+  return breakdown({ label: "Total expenses", total: y.expensesLogged, iconName: "arrow-up-right", color: "c2", parts });
+}
+
+function monthTable(y, open) {
   const rows = y.months.map((m) => {
     if (!m.active) {
       return `<tr class="is-empty"><th scope="row">${shortMonth(m.key)}</th><td>—</td><td>—</td><td>—</td></tr>`;
@@ -89,18 +71,20 @@ function monthTable(y) {
         <td>${money(m.saved, { tone: true })}</td>
       </tr>`;
   }).join("");
-  return card({
+  return foldCard({
     title: "Month by month",
+    open,
+    action: "toggle-months",
     body: `
       <table class="table">
-        <thead><tr><th scope="col">Month</th><th scope="col">Income</th><th scope="col">Paid</th><th scope="col">Saved</th></tr></thead>
+        <thead><tr><th scope="col">Month</th><th scope="col">Income</th><th scope="col">Expenses</th><th scope="col">Saved</th></tr></thead>
         <tbody>${rows}</tbody>
         <tfoot><tr><th scope="row">Total</th><td>${money(y.income)}</td><td>${money(y.paidByMe)}</td><td>${money(y.saved, { tone: true })}</td></tr></tfoot>
       </table>`,
   });
 }
 
-function categoriesCard(y) {
+function categoriesCard(y, open) {
   const top = y.byCategory[0]?.total ?? 0;
   const rows = y.byCategory.map((c) => `
     <div class="cat tint-${c.color}">
@@ -116,9 +100,11 @@ function categoriesCard(y) {
         </span>
       </div>
     </div>`).join("");
-  return card({
+  return foldCard({
     title: "Expenses by category",
     aside: money(y.variable, { cls: "card__figure" }),
+    open,
+    action: "toggle-categories",
     body: `<div class="cats">${rows || emptyRow("No expenses logged this year.")}</div>`,
   });
 }
@@ -130,20 +116,18 @@ export function render() {
   if (y.activeCount === 0) {
     return `${head}${card({ body: emptyRow(`Nothing logged in ${ui.year} yet.`) })}`;
   }
-  const active = y.months.filter((m) => m.active);
-  const selected = y.months.some((m) => m.key === ui.chartMonth) ? ui.chartMonth : active[active.length - 1].key;
   return `
     ${head}
-    ${tiles(y)}
-    ${flowChart(y, selected)}
-    ${balanceChart(y, selected)}
-    ${monthTable(y)}
-    ${categoriesCard(y)}`;
+    ${incomeCard(y)}
+    ${expensesCard(y)}
+    ${monthTable(y, ui.yearMonthsOpen)}
+    ${categoriesCard(y, ui.yearCategoriesOpen)}`;
 }
 
 export const actions = {
-  "prev-year": () => setUI({ year: getUI().year - 1, chartMonth: null }),
-  "next-year": () => setUI({ year: getUI().year + 1, chartMonth: null }),
-  "chart-month": (el) => setUI({ chartMonth: el.dataset.id }),
+  "prev-year": () => setUI({ year: getUI().year - 1 }),
+  "next-year": () => setUI({ year: getUI().year + 1 }),
+  "toggle-months": () => setUI({ yearMonthsOpen: !getUI().yearMonthsOpen }),
+  "toggle-categories": () => setUI({ yearCategoriesOpen: !getUI().yearCategoriesOpen }),
   "open-month": (el) => goToMonth(el.dataset.id),
 };

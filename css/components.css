@@ -17,6 +17,25 @@
   margin-bottom: 6px;
 }
 
+.card__head--fold {
+  width: 100%;
+  min-height: 32px;
+  margin-bottom: 0;
+  text-align: left;
+}
+
+.card__head--fold:active {
+  opacity: 0.6;
+}
+
+.card--fold.is-open .card__head--fold {
+  margin-bottom: 8px;
+}
+
+.card--fold.is-open .card__head--fold .cat__chev {
+  transform: rotate(180deg);
+}
+
 .card__title {
   font-size: var(--fs-lg);
   font-weight: 600;
@@ -441,10 +460,13 @@
   color: color-mix(in srgb, var(--tint, var(--c1)) 70%, white);
 }
 
-/* Accounts: the same tiles, a size down, five to a row. */
+/* The entry sheet's tiles, a size down. Accounts go five to a row. */
 .pick-grid--sm {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 10px 4px;
+}
+
+.pick-grid--five {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
 .pick-grid--sm .pick {

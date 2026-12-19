@@ -468,42 +468,84 @@ button.cat__head:active {
   background: var(--surface-3);
 }
 
-/* ---------- stat tiles ---------- */
+/* ---------- breakdown: one total split into its parts ---------- */
 
-.tiles {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
-.tile {
+.breakdown__head {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  padding: 14px 16px;
-  border-radius: var(--r-lg);
-  background: var(--surface);
+  align-items: center;
+  gap: 12px;
 }
 
-.tile__label {
+.breakdown__label {
+  display: block;
   font-size: var(--fs-sm);
   color: var(--text-2);
 }
 
-.tile__value {
-  font-size: var(--fs-xl);
+.breakdown__total {
+  display: block;
+  font-size: 1.875rem;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
   white-space: nowrap;
 }
 
-.tile__note {
-  font-size: var(--fs-xs);
+.breakdown__bar {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+  margin: 14px 0 6px;
+  border-radius: 7px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.breakdown__seg {
+  display: block;
+  width: 0;
+  min-width: 4px;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--tint, var(--c1));
+  transition: width 0.45s var(--ease);
+}
+
+.breakdown__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  font-size: var(--fs-md);
+}
+
+.breakdown__row + .breakdown__row {
+  border-top: 1px solid var(--line);
+}
+
+.breakdown__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.breakdown__share {
+  flex: none;
+  width: 3.2em;
+  text-align: right;
+  font-size: var(--fs-sm);
   color: var(--text-3);
 }
 
-/* ---------- charts ---------- */
+.breakdown__amount {
+  flex: none;
+  min-width: 5.2em;
+  text-align: right;
+  font-weight: 600;
+}
 
 .series-1 {
   fill: var(--c1);
@@ -515,71 +557,12 @@ button.cat__head:active {
   background: var(--c2);
 }
 
-.series-1-stroke {
-  stroke: var(--c1);
-}
-
-.series-1-wash {
-  fill: var(--c1);
-  fill-opacity: 0.1;
-}
-
-.chart {
-  display: block;
-  width: 100%;
-  height: auto;
-  margin-top: 6px;
-  overflow: visible;
-}
-
-.chart__grid {
-  stroke: var(--grid);
-  stroke-width: 1;
-}
-
-.chart__axis {
-  stroke: var(--axis);
-  stroke-width: 1;
-}
-
-.chart__tick {
-  fill: var(--text-3);
-  font-size: 9px;
-  font-variant-numeric: tabular-nums;
-}
-
-.chart__line {
-  fill: none;
-  stroke-width: 2;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-}
-
-.chart__dot {
-  stroke: var(--surface);
-  stroke-width: 2;
-}
-
-.chart__hit {
-  fill: transparent;
-  cursor: pointer;
-}
-
-.chart__hit.is-selected {
-  fill: rgba(255, 255, 255, 0.06);
-}
-
-.legend {
-  display: flex;
-  gap: 12px;
-  color: var(--text-2);
-  font-size: var(--fs-xs);
-}
-
-.legend__item {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+.breakdown__dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--tint, var(--c1));
 }
 
 .swatch-key {
@@ -592,25 +575,6 @@ button.cat__head:active {
 
 .swatch-key--track {
   background: var(--surface-3);
-}
-
-.readout {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 14px;
-  min-height: 24px;
-  font-size: var(--fs-sm);
-}
-
-.readout__month {
-  font-weight: 600;
-}
-
-.readout__item {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
 }
 
 /* ---------- month-by-month table ---------- */

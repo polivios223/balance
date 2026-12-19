@@ -108,8 +108,8 @@ function accountTiles(state, action, selectedId, excludeId = null) {
     .join("");
 }
 
-function group(label, inner, { small = false } = {}) {
-  return `<div class="field"><span class="field__label">${esc(label)}</span><div class="pick-grid${small ? " pick-grid--sm" : ""}">${inner}</div></div>`;
+function group(label, inner, { five = false } = {}) {
+  return `<div class="field"><span class="field__label">${esc(label)}</span><div class="pick-grid pick-grid--sm${five ? " pick-grid--five" : ""}">${inner}</div></div>`;
 }
 
 const empty = (text) => `<span class="faint pick-grid__empty">${text}</span>`;
@@ -124,17 +124,17 @@ function fieldsFor(state, form) {
       .map((c) => pickTile({ action: "pick-category", id: c.id, label: c.name, iconName: c.icon, color: c.color, selected: c.id === form.categoryId }))
       .join("");
     return group("Category", cats || empty("This month has no categories yet."))
-      + group("Paid from", accountTiles(state, "pick-account", form.accountId), { small: true });
+      + group("Paid from", accountTiles(state, "pick-account", form.accountId), { five: true });
   }
   if (form.type === "income") {
     const sources = state.sources
       .map((s) => pickTile({ action: "pick-source", id: s.id, label: s.name, iconName: s.icon, color: s.color, selected: s.id === form.sourceId }))
       .join("");
-    return group("Source", sources) + group("Into", accountTiles(state, "pick-account", form.accountId), { small: true });
+    return group("Source", sources) + group("Into", accountTiles(state, "pick-account", form.accountId), { five: true });
   }
   if (form.type === "transfer") {
-    return group("From", accountTiles(state, "pick-account", form.accountId), { small: true })
-      + group("To", accountTiles(state, "pick-to", form.toAccountId, form.accountId), { small: true });
+    return group("From", accountTiles(state, "pick-account", form.accountId), { five: true })
+      + group("To", accountTiles(state, "pick-to", form.toAccountId, form.accountId), { five: true });
   }
   const fixed = preview.years[String(yearOf(key))].fixed
     .map((f) => pickTile({ action: "pick-fixed", id: f.id, label: f.name, iconName: f.icon, color: f.color, selected: f.id === form.fixedId }))
@@ -145,7 +145,7 @@ function fieldsFor(state, form) {
     options: [{ value: "me", label: "Me" }, { value: "parents", label: "My parents" }],
   })}</div>`;
   const from = form.paidBy === "me"
-    ? group("Paid from", accountTiles(state, "pick-account", form.accountId), { small: true })
+    ? group("Paid from", accountTiles(state, "pick-account", form.accountId), { five: true })
     : `<p class="hint">${icon("info", { size: 16 })}<span>Counts as your expense, but no account balance changes.</span></p>`;
   return group("Fixed expense", fixed || empty("Add fixed expenses on the Fixed tab first.")) + payer + from;
 }
