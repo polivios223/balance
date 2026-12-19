@@ -2,7 +2,7 @@
 
 import { icon } from "../icons.js";
 import { entriesOfMonth, monthOpening, monthSalary } from "../calc.js";
-import { addMonths, formatMoney, monthLabel, monthName, parseAmount, toInputText } from "../format.js";
+import { addMonths, formatMoney, makeMonthKey, monthKeyOf, monthLabel, monthName, parseAmount, shortMonth, todayISO, toInputText, yearOf } from "../format.js";
 import { addCategory, clearOpening, ensureMonth, removeCategory, setOpening, updateCategory } from "../model.js";
 import { dispatch, getState } from "../store.js";
 import { esc, toast } from "../ui/dom.js";
@@ -152,6 +152,45 @@ export function openCategoriesSheet(key) {
       edit: (el) => {
         const category = getState().months[key]?.categories.find((c) => c.id === el.dataset.id);
         if (category) editCategory(key, category);
+      },
+    },
+  });
+}
+
+/** Twelve months of one year at a time; a dot marks the months that hold payments. */
+export function openMonthPicker(currentKey, onPick) {
+  let year = yearOf(currentKey);
+  const thisMonth = monthKeyOf(todayISO());
+  openSheet({
+    title: "Go to month",
+    render: () => {
+      const used = new Set(getState().entries.map((e) => monthKeyOf(e.date)));
+      const tiles = Array.from({ length: 12 }, (_, i) => {
+        const key = makeMonthKey(year, i);
+        const cls = `${key === currentKey ? " is-selected" : ""}${key === thisMonth ? " is-today" : ""}${used.has(key) ? " has-data" : ""}`;
+        return `<button class="month-tile${cls}" data-action="pick" data-id="${key}" aria-pressed="${key === currentKey}" aria-label="${esc(monthLabel(key))}">${esc(shortMonth(key))}</button>`;
+      }).join("");
+      return `
+        <div class="month-pick__year">
+          <button class="icon-btn" data-action="year-back" aria-label="Previous year">${icon("chevron-left")}</button>
+          <strong class="num">${year}</strong>
+          <button class="icon-btn" data-action="year-on" aria-label="Next year">${icon("chevron-right")}</button>
+        </div>
+        <div class="month-pick">${tiles}</div>
+        <button class="btn btn--ghost btn--block" data-action="pick" data-id="${thisMonth}">This month</button>`;
+    },
+    actions: {
+      "year-back": () => {
+        year -= 1;
+        refreshSheet();
+      },
+      "year-on": () => {
+        year += 1;
+        refreshSheet();
+      },
+      pick: (el) => {
+        closeSheet();
+        onPick(el.dataset.id);
       },
     },
   });

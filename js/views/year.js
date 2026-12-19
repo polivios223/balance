@@ -5,9 +5,9 @@ import { icon } from "../icons.js";
 import { formatMoney, formatWholeEuros, monthKeyOf, monthName, shortMonth, yearOf } from "../format.js";
 import { openEntrySheet } from "../sheets/entry.js";
 import { getState } from "../store.js";
-import { esc, pct } from "../ui/dom.js";
+import { esc, euro, pct } from "../ui/dom.js";
 import { currentMonthKey, getUI, goToMonth, setUI } from "../ui/nav.js";
-import { badge, card, emptyRow, entryRow, foldCard, money, switcher } from "../ui/parts.js";
+import { badge, card, emptyRow, emptyState, entryRow, foldCard, money, switcher } from "../ui/parts.js";
 import { openSheet } from "../ui/sheet.js";
 
 // Parts take colours in a fixed order; anything past the last slot is grouped.
@@ -20,13 +20,28 @@ function withColours(parts, restLabel) {
   return [...kept, { name: restLabel, total: rest }].map((part, i) => ({ ...part, color: SLOTS[i] }));
 }
 
-/** One total, a bar split into its parts, and each part named with its amount and share. */
+/** A ring split into its parts, with the card's icon in the middle. */
+function ring({ parts, total, iconName, color, label }) {
+  const live = parts.filter((part) => part.total > 0);
+  const gap = live.length > 1 ? 2.2 : 0; // a sliver of the card between neighbours
+  let offset = 0;
+  const segments = live.map((part) => {
+    const share = pct(part.total, total);
+    const dash = Math.max(share - gap, 0.6).toFixed(2);
+    const circle = `<circle class="ring__seg tint-${part.color}" cx="18" cy="18" r="15" pathLength="100" stroke-dasharray="${dash} 100" stroke-dashoffset="${(-offset).toFixed(2)}"/>`;
+    offset += share;
+    return circle;
+  }).join("");
+  return `
+    <span class="ring tint-${color}" role="img" aria-label="${esc(label)}">
+      <svg viewBox="0 0 36 36" aria-hidden="true"><circle class="ring__track" cx="18" cy="18" r="15"/>${segments}</svg>
+      <span class="ring__icon">${icon(iconName, { size: 22 })}</span>
+    </span>`;
+}
+
+/** One total, a ring split into its parts, and each part named with its amount and share. */
 function breakdown({ label, total, iconName, color, parts }) {
   const shares = parts.map((part) => `${part.name} ${formatWholeEuros(part.total)}`).join(", ");
-  const bar = parts
-    .filter((part) => part.total > 0)
-    .map((part) => `<span class="breakdown__seg tint-${part.color}" data-w="${pct(part.total, total).toFixed(1)}"></span>`)
-    .join("");
   const rows = parts.map((part) => {
     const inner = `
       <span class="breakdown__dot"></span>
@@ -41,10 +56,9 @@ function breakdown({ label, total, iconName, color, parts }) {
   return card({
     body: `
       <div class="breakdown__head">
-        ${badge(iconName, color, { size: "lg" })}
-        <div><span class="breakdown__label">${esc(label)}</span><span class="breakdown__total num" data-count-key="year-${esc(label)}" data-count="${total}" data-count-fmt="whole">${formatWholeEuros(total)}</span></div>
+        ${ring({ parts, total, iconName, color, label: `${label}: ${shares}` })}
+        <div><span class="breakdown__label">${esc(label)}</span><span class="breakdown__total num" data-count-key="year-${esc(label)}" data-count="${total}" data-count-fmt="whole">${euro(formatWholeEuros(total))}</span></div>
       </div>
-      <div class="breakdown__bar" role="img" aria-label="${esc(`${label}: ${shares}`)}">${bar}</div>
       <div class="breakdown__rows">${rows}</div>`,
   });
 }
@@ -159,7 +173,7 @@ export function render() {
   const y = yearSummary(getState(), ui.year, currentMonthKey());
   const head = switcher({ label: String(ui.year), sub: "Year overview", prevAction: "prev-year", nextAction: "next-year" });
   if (y.activeCount === 0) {
-    return `${head}${card({ body: emptyRow(`Nothing logged in ${ui.year} yet.`) })}`;
+    return `${head}${card({ body: emptyState({ iconName: "calendar-days", color: "c3", title: `Nothing logged in ${ui.year} yet`, text: "Payments you add will be summed up here." }) })}`;
   }
   return `
     ${head}

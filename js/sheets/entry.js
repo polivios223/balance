@@ -8,7 +8,9 @@ import { dispatch, getPref, getState, setPref } from "../store.js";
 import { esc, toast } from "../ui/dom.js";
 import { getUI } from "../ui/nav.js";
 import { formError, pickTile, segmented } from "../ui/parts.js";
+import { pop, shake } from "../ui/motion.js";
 import { closeSheet, confirmSheet, openSheet, refreshSheet } from "../ui/sheet.js";
+import { flashSaved } from "../ui/tabbar.js";
 
 const TYPES = [
   { value: "expense", label: "Expense" },
@@ -75,7 +77,7 @@ function initialForm(state, { entry, type, date, fixedId, prefill }) {
     amountText: prefill?.amountText ?? "",
     date,
     note: prefill?.note ?? "",
-    categoryId: null,
+    categoryId: prefill?.categoryId ?? null,
     accountId,
     toAccountId: null,
     sourceId: state.sources.length === 1 ? state.sources[0].id : null,
@@ -202,7 +204,7 @@ function render(state, form) {
 
 /**
  * Opens the sheet. Pass `entry` to edit; otherwise `type`, `date` and (for a
- * fixed payment) `fixedId` set the starting point. `prefill` ({ amountText, note, accountId })
+ * fixed payment) `fixedId` set the starting point. `prefill` ({ amountText, note, accountId, categoryId })
  * starts a new entry with values; `onSaved` runs after a successful save.
  */
 export function openEntrySheet({ entry = null, type = "expense", date, fixedId = null, prefill = null, onSaved = null } = {}) {
@@ -218,9 +220,17 @@ export function openEntrySheet({ entry = null, type = "expense", date, fixedId =
     el.textContent = displayAmount(form.amountText);
     el.classList.toggle("is-empty", form.amountText === "");
   };
+  const amountEl = () => document.getElementById("amount-value");
   const press = (key) => {
-    form = { ...form, amountText: pressKey(form.amountText, key) };
+    const next = pressKey(form.amountText, key);
+    // A key that changes nothing (a third decimal, a ninth digit) is refused visibly.
+    if (next === form.amountText) {
+      if (key !== "back") shake(amountEl());
+      return;
+    }
+    form = { ...form, amountText: next };
     showAmount();
+    pop(amountEl());
   };
 
   const pickFixed = (id) => {
@@ -234,6 +244,7 @@ export function openEntrySheet({ entry = null, type = "expense", date, fixedId =
   const save = () => {
     if (parseAmount(form.amountText) === null || parseAmount(form.amountText) === 0) {
       set({ error: "Enter an amount greater than zero." });
+      shake(amountEl()?.parentElement);
       return;
     }
     const input = toEntryInput(form);
@@ -244,6 +255,7 @@ export function openEntrySheet({ entry = null, type = "expense", date, fixedId =
     }
     if (form.accountId) setPref("lastAccount", form.accountId);
     closeSheet();
+    flashSaved();
     onSaved?.();
     const key = monthKeyOf(form.date);
     const where = key === getUI().monthKey ? "" : ` to ${monthLabel(key)}`;

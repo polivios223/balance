@@ -7,7 +7,7 @@ import { addFixedItem, ensureYear, removeFixedItem, updateFixedItem } from "../m
 import { openEntrySheet } from "../sheets/entry.js";
 import { openItemEditor } from "../sheets/item-editor.js";
 import { dispatch, getState } from "../store.js";
-import { esc, pct, toast } from "../ui/dom.js";
+import { euro, esc, pct, toast } from "../ui/dom.js";
 import { currentMonthKey, getUI, setUI } from "../ui/nav.js";
 import { badge, card, entryRow, money, switcher } from "../ui/parts.js";
 import { openSheet } from "../ui/sheet.js";
@@ -35,7 +35,7 @@ function hero(f, year) {
   return `
     <section class="hero">
       <span class="hero__label">Total for ${year}</span>
-      <span class="hero__value" data-count-key="fixed-annual" data-count="${f.annual}">${formatMoney(f.annual)}</span>
+      <span class="hero__value" data-top="Total" data-count-key="fixed-annual" data-count="${f.annual}">${euro(formatMoney(f.annual))}</span>
       <span class="hero__note">${formatMoney(f.monthly)} counted in every month</span>
       ${splitBar(f, total)}
       <dl class="hero__stats">

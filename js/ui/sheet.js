@@ -9,6 +9,22 @@ import { EASE, motionOff } from "./motion.js";
 const stack = [];
 let root = null;
 
+// A sheet opened by holding a finger down must not be dismissed when that
+// finger lifts over the dimmed area: the first tap there is ignored.
+let fingerDown = false;
+let ignoreBackdropUntil = 0;
+if (typeof document !== "undefined") {
+  document.addEventListener("touchstart", () => {
+    fingerDown = true;
+  }, { passive: true, capture: true });
+  const lifted = () => {
+    fingerDown = false;
+    if (ignoreBackdropUntil === Infinity) ignoreBackdropUntil = performance.now() + 450;
+  };
+  document.addEventListener("touchend", lifted, { passive: true, capture: true });
+  document.addEventListener("touchcancel", lifted, { passive: true, capture: true });
+}
+
 function ensureRoot() {
   if (root) return root;
   root = document.getElementById("sheet-root");
@@ -16,7 +32,7 @@ function ensureRoot() {
     const top = stack[stack.length - 1];
     if (!top) return;
     if (event.target.classList.contains("sheet-backdrop")) {
-      if (top.dismissible !== false) closeSheet();
+      if (top.dismissible !== false && performance.now() > ignoreBackdropUntil) closeSheet();
       return;
     }
     const target = event.target.closest("[data-action]");
@@ -96,6 +112,7 @@ function paint({ animate }) {
  */
 export function openSheet(config) {
   stack.push(config);
+  ignoreBackdropUntil = fingerDown ? Infinity : 0;
   paint({ animate: true });
   return {
     refresh: () => {
@@ -153,5 +170,23 @@ export function confirmSheet({ title, body, confirmLabel = "Confirm", danger = f
       },
       onClose: () => resolve(answer),
     });
+  });
+}
+
+/** A short list of things to do. `items`: [{ label, iconName, run, danger }]. */
+export function menuSheet({ title, items }) {
+  openSheet({
+    title,
+    render: () => `<div class="menu">${items.map((item, i) => `
+      <button class="menu__row${item.danger ? " menu__row--danger" : ""}" data-action="pick" data-id="${i}">
+        <span class="menu__icon">${icon(item.iconName, { size: 20 })}</span><span>${esc(item.label)}</span>
+      </button>`).join("")}</div>`,
+    actions: {
+      pick: (el) => {
+        const item = items[Number(el.dataset.id)];
+        closeSheet();
+        item?.run();
+      },
+    },
   });
 }

@@ -73,3 +73,14 @@ export function initTabbar(tabbarEl) {
     expand: () => tabbarEl.classList.remove("is-compact"),
   };
 }
+
+let doneTimer = null;
+
+/** Turns the "+" into a tick for a moment, to confirm something was saved. */
+export function flashSaved() {
+  const fab = typeof document === "undefined" ? null : document.querySelector(".fab");
+  if (!fab) return;
+  fab.classList.add("is-done");
+  clearTimeout(doneTimer);
+  doneTimer = setTimeout(() => fab.classList.remove("is-done"), 1100);
+}

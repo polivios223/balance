@@ -2,13 +2,14 @@
 
 import { openEntrySheet } from "./sheets/entry.js";
 import { getState, hasData, load, subscribe } from "./store.js";
-import { initSync, onSyncChange } from "./sync/engine.js";
+import { getSyncInfo, initSync, onSyncChange } from "./sync/engine.js";
 import { applyDynamicStyles } from "./ui/dom.js";
-import { onSideSwipe } from "./ui/gestures.js";
+import { onHold, onRowSwipe } from "./ui/gestures.js";
 import { bump, capture, playEntrance, settle } from "./ui/motion.js";
 import { currentMonthKey, getUI, initNav, setUI } from "./ui/nav.js";
 import { closeAllSheets, refreshSheet, isSheetOpen } from "./ui/sheet.js";
 import { initTabbar } from "./ui/tabbar.js";
+import { initTopbar } from "./ui/topbar.js";
 import * as fixedView from "./views/fixed.js";
 import * as monthView from "./views/month.js";
 import * as settingsView from "./views/settings.js";
@@ -20,16 +21,21 @@ const VIEWS = { month: monthView, year: yearView, fixed: fixedView, settings: se
 const viewEl = document.getElementById("view");
 const tabbarEl = document.getElementById("tabbar");
 const tabbar = initTabbar(tabbarEl);
+const topbar = initTopbar(document.getElementById("topbar"));
+const syncbarEl = document.getElementById("syncbar");
 let paintedTab = null;
 let paintedPlace = null;
 
 // Where in time each screen is, so moving to another month or year can slide the right way.
 const PLACE = { month: (ui) => ui.monthKey, year: (ui) => ui.year, fixed: (ui) => ui.fixedYear };
-const SWIPE = {
-  month: { next: "next-month", prev: "prev-month" },
-  year: { next: "next-year", prev: "prev-year" },
-  fixed: { next: "next-fixed-year", prev: "prev-fixed-year" },
-};
+
+/** Shows the state of sync beside the page title and as a line at the very top. */
+function paintSync() {
+  const info = getSyncInfo();
+  const phase = !info.connected ? "" : info.phase === "idle" ? (info.pending ? "pending" : "") : info.phase;
+  for (const dot of viewEl.querySelectorAll("[data-sync-dot]")) dot.dataset.phase = phase;
+  syncbarEl.hidden = phase !== "syncing";
+}
 
 function activeView() {
   return hasData() ? VIEWS[getUI().tab] ?? monthView : welcomeView;
@@ -51,6 +57,8 @@ function render() {
   paintedTab = tab;
   paintedPlace = place;
   tabbar.setActive(ready ? tab : null);
+  topbar.update(viewEl);
+  paintSync();
   for (const button of tabbarEl.querySelectorAll("[data-tab]")) {
     const on = button.dataset.tab === tab;
     button.classList.toggle("is-active", on);
@@ -102,10 +110,9 @@ tabbarEl.addEventListener("click", (event) => {
   }
 });
 
-onSideSwipe(viewEl, (direction) => {
-  if (!hasData() || isSheetOpen()) return;
-  const name = SWIPE[getUI().tab]?.[direction];
-  if (name) activeView().actions?.[name]?.();
+onRowSwipe(viewEl);
+onHold(viewEl, (el) => {
+  if (!isSheetOpen()) activeView().holds?.[el.dataset.hold]?.(el);
 });
 
 // iOS only shows :active press states once a touch listener exists.
@@ -118,6 +125,7 @@ render();
 // Sync status shows on the Settings screen only; repaint it when it changes.
 onSyncChange(() => {
   if (hasData() && getUI().tab === "settings" && !isSheetOpen()) render();
+  else paintSync();
 });
 initSync();
 

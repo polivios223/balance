@@ -2,7 +2,7 @@
 // from the cache first and refreshed in the background, so the app opens
 // instantly and without a connection. Only this site's own files are handled; sync requests go straight to the network.
 
-const VERSION = "balance-1.10.0";
+const VERSION = "balance-1.11.0";
 const SHELL = [
   "./",
   "index.html",
@@ -24,6 +24,7 @@ const SHELL = [
   "js/ui/gestures.js",
   "js/ui/motion.js",
   "js/ui/tabbar.js",
+  "js/ui/topbar.js",
   "js/ui/nav.js",
   "js/ui/parts.js",
   "js/ui/sheet.js",

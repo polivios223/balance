@@ -3,7 +3,7 @@
 import { icon } from "../icons.js";
 import { formatDay, formatMoney, formatSigned } from "../format.js";
 import { COLOR_KEYS } from "../model.js";
-import { esc } from "./dom.js";
+import { esc, euro } from "./dom.js";
 
 const tint = (color) => (COLOR_KEYS.includes(color) ? `tint-${color}` : "tint-c1");
 
@@ -16,7 +16,7 @@ export function badge(iconName, color, { size = "md" } = {}) {
 export function money(cents, { signed = false, tone = false, cls = "" } = {}) {
   const text = signed ? formatSigned(cents) : formatMoney(cents);
   const toneCls = tone ? (cents > 0 ? " pos" : cents < 0 ? " neg" : "") : "";
-  return `<span class="num${toneCls}${cls ? ` ${cls}` : ""}">${text}</span>`;
+  return `<span class="num${toneCls}${cls ? ` ${cls}` : ""}">${euro(text)}</span>`;
 }
 
 export function card({ title = "", aside = "", body, cls = "" }) {
@@ -42,11 +42,25 @@ export function emptyRow(text) {
   return `<p class="empty">${esc(text)}</p>`;
 }
 
+/** An empty place with a picture: a soft icon, a title and one line of help. */
+export function emptyState({ iconName, color = "c1", title, text = "" }) {
+  return `
+    <div class="blank ${tint(color)}">
+      <span class="blank__art">${icon(iconName, { size: 34 })}</span>
+      <strong class="blank__title">${esc(title)}</strong>
+      ${text ? `<span class="blank__text">${esc(text)}</span>` : ""}
+    </div>`;
+}
+
 /**
  * Page header: a large title on the left (with an optional dimmed second word)
  * and previous / next buttons on the right.
  */
-export function switcher({ label, dim = "", sub = "", subAction = "", prevAction, nextAction }) {
+export function switcher({ label, dim = "", sub = "", subAction = "", titleAction = "", prevAction, nextAction }) {
+  const words = `${esc(label)}${dim ? ` <span>${esc(dim)}</span>` : ""}`;
+  const title = titleAction
+    ? `<button class="page-head__pick" data-action="${titleAction}" aria-label="Choose a month">${words}</button>`
+    : words;
   const subLine = !sub
     ? ""
     : subAction
@@ -55,9 +69,10 @@ export function switcher({ label, dim = "", sub = "", subAction = "", prevAction
   return `
     <header class="page-head">
       <div class="page-head__text">
-        <h1 class="page-head__title">${esc(label)}${dim ? ` <span>${esc(dim)}</span>` : ""}</h1>
+        <h1 class="page-head__title">${title}</h1>
         ${subLine}
       </div>
+      <span class="sync-dot" data-sync-dot aria-hidden="true"></span>
       <div class="nav-pill">
         <button data-action="${prevAction}" aria-label="Previous">${icon("chevron-left")}</button>
         <button data-action="${nextAction}" aria-label="Next">${icon("chevron-right")}</button>
@@ -80,10 +95,24 @@ export function entryMeta(state, entry) {
 }
 
 /** A single payment line (date, note, account, amount). Tapping it opens the editor. */
-export function entryRow(state, entry, { sign = "", title = "" } = {}) {
+export function entryRow(state, entry, { sign = "", title = "", swipe = false } = {}) {
   const meta = entryMeta(state, entry);
   const main = title || entry.note || meta;
   const sub = [title && entry.note ? entry.note : "", main === meta ? "" : meta].filter(Boolean).join(" · ");
+  const row = entryButton(entry, { main, sub, sign });
+  if (!swipe) return row;
+  // Dragging the row to the right uncovers these.
+  return `
+    <div class="swipe">
+      <div class="swipe__actions">
+        <button class="swipe__btn swipe__btn--delete" data-action="delete-entry" data-id="${esc(entry.id)}" tabindex="-1">${icon("trash-2", { size: 20 })}<span>Delete</span></button>
+        <button class="swipe__btn" data-action="copy-entry" data-id="${esc(entry.id)}" tabindex="-1">${icon("plus", { size: 20 })}<span>Again</span></button>
+      </div>
+      ${row}
+    </div>`;
+}
+
+function entryButton(entry, { main, sub, sign }) {
   return `
     <button class="entry" data-action="edit-entry" data-id="${esc(entry.id)}">
       <span class="entry__date num">${formatDay(entry.date)}</span>

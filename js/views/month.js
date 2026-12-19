@@ -3,15 +3,17 @@
 import { icon } from "../icons.js";
 import { monthSummary } from "../calc.js";
 import { addMonths, formatMoney, formatNumber, lastDayOf, monthName, todayISO, toInputText, yearOf } from "../format.js";
-import { addCounter, removeCounter, setCounterCount, updateCounter } from "../model.js";
+import { addCounter, addEntry, removeCounter, removeEntry, setCounterCount, updateCounter } from "../model.js";
 import { openEntrySheet } from "../sheets/entry.js";
 import { openItemEditor } from "../sheets/item-editor.js";
 import { openCheckSheet } from "../sheets/check-sheet.js";
-import { openCategoriesSheet, openOpeningSheet } from "../sheets/month-sheets.js";
+import { openCategoriesSheet, openMonthPicker, openOpeningSheet } from "../sheets/month-sheets.js";
 import { dispatch, getState } from "../store.js";
-import { esc, pct, toast } from "../ui/dom.js";
+import { esc, euro, pct, toast } from "../ui/dom.js";
 import { currentMonthKey, getUI, setUI, toggleExpanded } from "../ui/nav.js";
-import { badge, card, emptyRow, entryRow, money, switcher } from "../ui/parts.js";
+import { badge, card, emptyRow, emptyState, entryRow, money, switcher } from "../ui/parts.js";
+import { menuSheet } from "../ui/sheet.js";
+import { flashSaved } from "../ui/tabbar.js";
 
 /** A sensible date for a new entry in the month being viewed. */
 export function defaultDateFor(key) {
@@ -25,7 +27,7 @@ function hero(m) {
   return `
     <section class="hero hero--center${m.remaining < 0 ? " hero--low" : m.remaining > 0 ? " hero--ok" : ""}">
       <span class="hero__label">Remaining</span>
-      <span class="hero__value" data-count-key="month-remaining" data-count="${m.remaining}">${formatMoney(m.remaining)}</span>
+      <span class="hero__value" data-top="Remaining" data-count-key="month-remaining" data-count="${m.remaining}">${euro(formatMoney(m.remaining))}</span>
       <dl class="hero__pills">
         <div class="hero-pill tint-c1">
           <span class="hero-pill__icon">${icon("wallet", { size: 20 })}</span>
@@ -57,7 +59,7 @@ function openingNotice(m) {
 function accountsCard(m) {
   const visible = m.accounts.filter((a) => !a.account.archived || a.closing !== 0 || a.delta !== 0);
   const rows = visible.map((a) => `
-    <div class="row">
+    <div class="row" data-hold="account" data-id="${esc(a.account.id)}">
       ${badge(a.account.icon, a.account.color)}
       <span class="row__name">${esc(a.account.name)}</span>
       <span class="row__end">
@@ -87,12 +89,12 @@ function categoryRow(state, row, total, ui) {
   const open = (ui.detailed && count > 0) || ui.expanded.includes(row.category.id);
   const payments = open
     ? `<div class="entries">${count
-      ? row.entries.map((e) => entryRow(state, e)).join("")
+      ? row.entries.map((e) => entryRow(state, e, { swipe: true })).join("")
       : `<p class="empty empty--inline">No payments yet.</p>`}</div>`
     : "";
   return `
     <div class="cat${open ? " is-open" : ""} tint-${row.category.color}">
-      <button class="cat__head" data-action="toggle-category" data-id="${esc(row.category.id)}" aria-expanded="${open}">
+      <button class="cat__head" data-action="toggle-category" data-hold="category" data-id="${esc(row.category.id)}" aria-expanded="${open}">
         ${badge(row.category.icon, row.category.color)}
         <span class="cat__text">
           <span class="cat__name">${esc(row.category.name)}</span>
@@ -150,8 +152,9 @@ function countersCard(m) {
     </div>`).join("");
   return card({
     title: "Counters",
+    cls: "card--quiet",
     body: `
-      ${rows || emptyRow("Count things you pay for later in one go, such as tolls. They stay out of your expenses until you add them.")}
+      ${rows || emptyState({ iconName: "car", color: "c1", title: "No counters yet", text: "Count things you pay for later in one go, such as tolls." })}
       <button class="link-btn link-btn--row" data-action="add-counter">${icon("plus", { size: 16 })}<span>Add counter</span></button>`,
   });
 }
@@ -160,20 +163,21 @@ function incomeCard(state, m, ui) {
   const rows = m.bySource.map((row) => {
     const open = ui.detailed || ui.expanded.includes(row.source.id);
     return `
-      <div class="cat${open ? " is-open" : ""}">
+      <div class="cat${open ? " is-open" : ""} tint-${row.source.color}">
         <button class="cat__head" data-action="toggle-category" data-id="${esc(row.source.id)}" aria-expanded="${open}">
           ${badge(row.source.icon, row.source.color)}
           <span class="cat__text"><span class="cat__name">${esc(row.source.name)}</span></span>
           <span class="cat__end">${money(row.total, { cls: "row__value" })}</span>
           <span class="cat__chev">${icon("chevron-down", { size: 16 })}</span>
         </button>
-        ${open ? `<div class="entries">${row.entries.map((e) => entryRow(state, e, { sign: "+" })).join("")}</div>` : ""}
+        ${open ? `<div class="entries">${row.entries.map((e) => entryRow(state, e, { sign: "+", swipe: true })).join("")}</div>` : ""}
       </div>`;
   }).join("");
   return card({
     title: "Other income",
+    cls: "card--quiet",
     aside: m.otherIncome > 0 ? money(m.otherIncome, { signed: true, cls: "card__figure" }) : "",
-    body: `<div class="cats">${rows || emptyRow("Nothing besides your salary this month. Extra income you add here raises the remaining amount.")}</div>`,
+    body: `<div class="cats">${rows || emptyState({ iconName: "coins", color: "c3", title: "Only your salary so far", text: "Extra income you add raises the remaining amount." })}</div>`,
   });
 }
 
@@ -188,11 +192,15 @@ export function render() {
       dim: String(yearOf(ui.monthKey)),
       sub: isCurrent ? "" : "Back to this month",
       subAction: "this-month",
+      titleAction: "pick-month",
       prevAction: "prev-month",
       nextAction: "next-month",
     })}
     ${hero(m)}
     ${openingNotice(m)}
+    ${m.spent === 0 && m.otherIncome === 0 && m.byCategory.every((row) => row.entries.length === 0)
+      ? card({ body: emptyState({ iconName: "receipt", color: "c2", title: `Nothing spent in ${monthName(ui.monthKey)} yet`, text: "Tap + below to add your first expense." }) })
+      : ""}
     ${expensesCard(state, m, ui)}
     ${accountsCard(m)}
     ${countersCard(m)}
@@ -251,7 +259,68 @@ const bump = (id, delta) => {
   if (counter) run((state) => setCounterCount(state, getUI().monthKey, id, counter.count + delta));
 };
 
+const findEntry = (id) => getState().entries.find((e) => e.id === id) ?? null;
+
+/** Removes a payment straight away; the message that follows can bring it back. */
+function deleteEntry(id) {
+  const before = getState();
+  if (!findEntry(id)) return;
+  const result = dispatch((state) => removeEntry(state, id));
+  if (!result.ok) {
+    toast(result.message, { tone: "error" });
+    return;
+  }
+  toast("Deleted", { action: { label: "Undo", run: () => run(() => before) } });
+}
+
+/** Logs the same payment once more, dated for the month on screen. */
+function copyEntry(id) {
+  const entry = findEntry(id);
+  if (!entry) return;
+  const before = getState();
+  const { id: _old, ...fields } = entry;
+  const result = dispatch((state) => addEntry(state, { ...fields, date: defaultDateFor(getUI().monthKey) }));
+  if (!result.ok) {
+    toast(result.message, { tone: "error" });
+    return;
+  }
+  flashSaved();
+  toast("Added again", { action: { label: "Undo", run: () => run(() => before) } });
+}
+
+/** Menus that open when a row is held down. */
+export const holds = {
+  category: (el) => {
+    const key = getUI().monthKey;
+    const category = getState().months[key]?.categories?.find((c) => c.id === el.dataset.id);
+    if (!category) return;
+    menuSheet({
+      title: category.name,
+      items: [
+        { label: `Add an expense in ${category.name}`, iconName: "plus", run: () => openEntrySheet({ type: "expense", date: defaultDateFor(key), prefill: { categoryId: category.id } }) },
+        { label: "Edit this month's categories", iconName: "sliders-horizontal", run: () => openCategoriesSheet(key) },
+      ],
+    });
+  },
+  account: (el) => {
+    const key = getUI().monthKey;
+    const account = getState().accounts.find((a) => a.id === el.dataset.id);
+    if (!account) return;
+    menuSheet({
+      title: account.name,
+      items: [
+        { label: `Add an expense from ${account.name}`, iconName: "plus", run: () => openEntrySheet({ type: "expense", date: defaultDateFor(key), prefill: { accountId: account.id } }) },
+        { label: `Move money out of ${account.name}`, iconName: "repeat", run: () => openEntrySheet({ type: "transfer", date: defaultDateFor(key), prefill: { accountId: account.id } }) },
+        { label: "Check against my real balances", iconName: "circle-check", run: () => openCheckSheet(key, defaultDateFor(key)) },
+      ],
+    });
+  },
+};
+
 export const actions = {
+  "pick-month": () => openMonthPicker(getUI().monthKey, (monthKey) => setUI({ monthKey, expanded: [] })),
+  "delete-entry": (el) => deleteEntry(el.dataset.id),
+  "copy-entry": (el) => copyEntry(el.dataset.id),
   "prev-month": () => setUI({ monthKey: addMonths(getUI().monthKey, -1), expanded: [] }),
   "next-month": () => setUI({ monthKey: addMonths(getUI().monthKey, 1), expanded: [] }),
   "this-month": () => setUI({ monthKey: currentMonthKey(), expanded: [] }),

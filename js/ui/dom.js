@@ -19,16 +19,37 @@ export function applyDynamicStyles(root) {
   }
 }
 
-let toastTimer = null;
+/** Wraps the euro sign of an already formatted amount so large figures can show it smaller. */
+export function euro(text) {
+  return String(text).replace(/\s?€$/, '<span class="cur">\u00a0€</span>');
+}
 
-export function toast(message, { tone = "info" } = {}) {
+let toastTimer = null;
+let toastAction = null;
+
+/** A short message at the top. `action` ({ label, run }) adds one button, such as Undo. */
+export function toast(message, { tone = "info", action = null } = {}) {
   const root = document.getElementById("toast-root");
   if (!root) return;
-  root.innerHTML = `<div class="toast toast--${tone === "error" ? "error" : "info"}" role="status">${esc(message)}</div>`;
+  if (!root.dataset.wired) {
+    root.dataset.wired = "1";
+    root.addEventListener("click", (event) => {
+      if (!event.target.closest(".toast__action")) return;
+      const run = toastAction;
+      toastAction = null;
+      clearTimeout(toastTimer);
+      root.innerHTML = "";
+      run?.();
+    });
+  }
+  toastAction = action?.run ?? null;
+  const button = action ? `<button class="toast__action">${esc(action.label)}</button>` : "";
+  root.innerHTML = `<div class="toast toast--${tone === "error" ? "error" : "info"}${action ? " toast--action" : ""}" role="status"><span>${esc(message)}</span>${button}</div>`;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => {
     root.innerHTML = "";
-  }, 3200);
+    toastAction = null;
+  }, action ? 5500 : 3200);
 }
 
 /** Share of `part` in `whole` as a 0-100 number, safe for zero totals. */

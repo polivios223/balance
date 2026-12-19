@@ -3,6 +3,7 @@
 // measured before the rebuild and animated from the old value afterwards.
 
 import { formatMoney, formatWholeEuros } from "../format.js";
+import { euro } from "./dom.js";
 
 const EASE = "cubic-bezier(0.22, 0.8, 0.26, 1)";
 const reduced = typeof window !== "undefined" && window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
@@ -57,17 +58,17 @@ function countNumbers(viewEl) {
     lastCounts.set(key, to);
     if (from === undefined || from === to || !Number.isFinite(to)) continue;
     const format = el.dataset.countFmt === "whole" ? formatWholeEuros : formatMoney;
-    const final = el.textContent;
+    const final = el.innerHTML;
     const started = performance.now();
     const step = (now) => {
       if (!el.isConnected) return;
       const t = Math.min(1, (now - started) / 480);
       if (t >= 1) {
-        el.textContent = final;
+        el.innerHTML = final;
         return;
       }
       const eased = 1 - (1 - t) ** 3;
-      el.textContent = format(Math.round((from + (to - from) * eased) / 100) * 100);
+      el.innerHTML = euro(format(Math.round((from + (to - from) * eased) / 100) * 100));
       requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
@@ -111,6 +112,21 @@ export function bump(el) {
   el.animate(
     [{ transform: "scale(1)" }, { transform: "scale(1.24) translateY(-2px)" }, { transform: "scale(1)" }],
     { duration: 340, easing: EASE },
+  );
+}
+
+/** A quick pop, for a figure that just changed under the finger. */
+export function pop(el) {
+  if (!el || motionOff()) return;
+  el.animate([{ transform: "scale(1.09)" }, { transform: "scale(1)" }], { duration: 160, easing: EASE });
+}
+
+/** A sideways shake, for something that was refused. */
+export function shake(el) {
+  if (!el || motionOff()) return;
+  el.animate(
+    [0, -9, 8, -6, 4, 0].map((x) => ({ transform: `translateX(${x}px)` })),
+    { duration: 360, easing: "ease-out" },
   );
 }
 

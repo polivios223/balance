@@ -1,39 +1,138 @@
-// Touch gestures: a sideways swipe on a screen, and pulling a sheet down to close it.
+// Touch gestures: dragging a row aside for its buttons, holding for a menu,
+// and pulling a sheet down to close it.
 
-const SWIPE_MIN = 56;
-const SWIPE_MAX_MS = 700;
+const REVEAL = 136; // how far a row opens: the width of its two buttons
+const SLOP = 10;
 
-function scrollsSideways(el, stopAt) {
-  for (let node = el; node && node !== stopAt; node = node.parentElement) {
-    if (node.scrollWidth > node.clientWidth + 4) {
-      const overflow = getComputedStyle(node).overflowX;
-      if (overflow === "auto" || overflow === "scroll") return true;
+/**
+ * Rows marked `.swipe` can be dragged to the right to uncover the buttons
+ * behind them. Only one row is open at a time; touching anything else shuts it.
+ */
+export function onRowSwipe(root) {
+  let drag = null;
+  let openRow = null;
+  let swallowClickUntil = 0;
+  const front = (row) => row.querySelector(".entry");
+
+  const settle = (row, open) => {
+    const el = front(row);
+    if (!el) return;
+    el.style.transition = "";
+    el.style.transform = open ? `translateX(${REVEAL}px)` : "";
+    row.classList.toggle("is-open", open);
+    if (open) {
+      row.classList.add("is-active");
+      openRow = row;
+    } else {
+      if (openRow === row) openRow = null;
+      setTimeout(() => {
+        if (!row.classList.contains("is-open")) row.classList.remove("is-active");
+      }, 260);
     }
-  }
-  return false;
+  };
+  const closeOpen = () => {
+    if (openRow?.isConnected) settle(openRow, false);
+    openRow = null;
+  };
+
+  root.addEventListener("touchstart", (event) => {
+    drag = null;
+    const row = event.target.closest?.(".swipe");
+    if (openRow && openRow !== row) closeOpen();
+    if (!row || event.touches.length !== 1 || event.target.closest(".swipe__actions")) return;
+    const t = event.touches[0];
+    drag = { row, x: t.clientX, y: t.clientY, base: row === openRow ? REVEAL : 0, active: false, offset: 0 };
+  }, { passive: true });
+
+  root.addEventListener("touchmove", (event) => {
+    if (!drag) return;
+    const t = event.touches[0];
+    const dx = t.clientX - drag.x;
+    const dy = t.clientY - drag.y;
+    if (!drag.active) {
+      const sideways = Math.abs(dx) > SLOP && Math.abs(dx) > Math.abs(dy) * 1.5;
+      if (sideways && (dx > 0 || drag.base > 0)) drag.active = true;
+      else if (Math.abs(dy) > SLOP || Math.abs(dx) > SLOP) drag = null;
+      if (!drag?.active) return;
+      drag.row.classList.add("is-active");
+      front(drag.row).style.transition = "none";
+    }
+    if (event.cancelable) event.preventDefault();
+    const raw = drag.base + dx;
+    // Past the buttons the row keeps following, but only a little.
+    drag.offset = raw <= REVEAL ? Math.max(0, raw) : REVEAL + (raw - REVEAL) * 0.25;
+    front(drag.row).style.transform = `translateX(${drag.offset}px)`;
+  }, { passive: false });
+
+  const finish = () => {
+    if (!drag) return;
+    const done = drag;
+    drag = null;
+    if (!done.active) return;
+    swallowClickUntil = performance.now() + 400;
+    settle(done.row, done.offset > REVEAL / 2);
+  };
+  root.addEventListener("touchend", finish, { passive: true });
+  root.addEventListener("touchcancel", finish, { passive: true });
+
+  root.addEventListener("click", (event) => {
+    const swallow = () => {
+      event.stopPropagation();
+      event.preventDefault();
+    };
+    if (performance.now() < swallowClickUntil) swallow();
+    else if (openRow && !event.target.closest(".swipe__actions")) {
+      // A tap on an open row, or anywhere else, only shuts it.
+      if (openRow.contains(event.target)) swallow();
+      closeOpen();
+    }
+  }, true);
+
+  return { close: closeOpen };
 }
 
-/** Calls onSwipe("next" | "prev") for a quick, mostly horizontal swipe on `el`. */
-export function onSideSwipe(el, onSwipe) {
+const HOLD_MS = 480;
+
+/** Calls onHold(el) when a finger rests on an element marked `data-hold`. */
+export function onHold(root, onHoldEl) {
+  let timer = null;
   let start = null;
-  el.addEventListener("touchstart", (event) => {
+  let swallowClickUntil = 0;
+  const cancel = () => {
+    clearTimeout(timer);
+    timer = null;
     start = null;
-    if (event.touches.length !== 1 || scrollsSideways(event.target, el)) return;
+  };
+  root.addEventListener("touchstart", (event) => {
+    cancel();
+    const el = event.target.closest?.("[data-hold]");
+    if (!el || event.touches.length !== 1) return;
     const t = event.touches[0];
-    start = { x: t.clientX, y: t.clientY, at: event.timeStamp };
+    start = { x: t.clientX, y: t.clientY };
+    timer = setTimeout(() => {
+      timer = null;
+      start = null;
+      swallowClickUntil = performance.now() + 1200;
+      onHoldEl(el);
+    }, HOLD_MS);
   }, { passive: true });
-  el.addEventListener("touchend", (event) => {
+  root.addEventListener("touchmove", (event) => {
     if (!start) return;
-    const t = event.changedTouches[0];
-    const dx = t.clientX - start.x;
-    const dy = t.clientY - start.y;
-    const quick = event.timeStamp - start.at < SWIPE_MAX_MS;
-    start = null;
-    if (quick && Math.abs(dx) >= SWIPE_MIN && Math.abs(dx) > Math.abs(dy) * 2) onSwipe(dx < 0 ? "next" : "prev");
+    const t = event.touches[0];
+    if (Math.abs(t.clientX - start.x) > SLOP || Math.abs(t.clientY - start.y) > SLOP) cancel();
   }, { passive: true });
-  el.addEventListener("touchcancel", () => {
-    start = null;
-  }, { passive: true });
+  root.addEventListener("touchend", cancel, { passive: true });
+  root.addEventListener("touchcancel", cancel, { passive: true });
+  root.addEventListener("contextmenu", (event) => {
+    if (event.target.closest?.("[data-hold]")) event.preventDefault();
+  });
+  root.addEventListener("click", (event) => {
+    if (performance.now() < swallowClickUntil) {
+      swallowClickUntil = 0;
+      event.stopPropagation();
+      event.preventDefault();
+    }
+  }, true);
 }
 
 const PULL_START = 10;
