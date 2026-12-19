@@ -737,6 +737,26 @@
   border-radius: var(--r-xl) var(--r-xl) 0 0;
 }
 
+/* Always full height, whatever it holds; spare room collects above the footer. */
+.sheet--full {
+  height: calc(100dvh - var(--safe-top) - 20px);
+}
+
+.sheet--full .sheet__body {
+  flex: 1;
+}
+
+.sheet--full .entry-form {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.sheet--full .entry-form .sticky-foot {
+  margin-top: auto;
+  padding-top: 24px;
+}
+
 .sheet::before {
   content: "";
   align-self: center;

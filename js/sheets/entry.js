@@ -256,6 +256,7 @@ export function openEntrySheet({ entry = null, type = "expense", date, fixedId =
   openSheet({
     title: form.editingId ? `Edit ${TYPE_NOUN[form.type].toLowerCase()}` : "New entry",
     tall: true,
+    full: true, // same height for every entry type, so switching type does not make the sheet jump
     headEnd: () => (form.editingId
       ? `<button class="icon-btn icon-btn--danger" data-action="delete" aria-label="Delete this entry">${icon("trash-2", { size: 20 })}</button>`
       : ""),

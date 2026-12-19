@@ -45,7 +45,7 @@ function paint({ animate }) {
   const back = stack.length > 1 ? "chevron-left" : "x";
   host.innerHTML = `
     <div class="sheet-backdrop${animate ? " is-entering" : ""}">
-      <section class="sheet${animate ? " is-entering" : ""}${top.tall ? " sheet--tall" : ""}" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+      <section class="sheet${animate ? " is-entering" : ""}${top.tall ? " sheet--tall" : ""}${top.full ? " sheet--full" : ""}" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
         <header class="sheet__head">
           <button class="icon-btn" data-action="sheet-close" aria-label="${stack.length > 1 ? "Back" : "Close"}">${icon(back)}</button>
           <h2 id="sheet-title" class="sheet__title">${esc(top.title)}</h2>
@@ -60,7 +60,7 @@ function paint({ animate }) {
 }
 
 /**
- * Opens a sheet. `config`: { title, render(), actions, onInput, onKey, onMount, onClose, tall, dismissible, headEnd }.
+ * Opens a sheet. `config`: { title, render(), actions, onInput, onKey, onMount, onClose, tall, full, dismissible, headEnd }.
  * Returns a handle with refresh() and close().
  */
 export function openSheet(config) {
