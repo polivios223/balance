@@ -345,7 +345,7 @@ button.page-head__sub:active {
 }
 
 .cat__end .num {
-  font-size: 1.1875rem;
+  font-size: 1.0625rem;
 }
 
 .cat__count {
@@ -439,7 +439,7 @@ button.page-head__sub:active {
 
 .entry__amount {
   flex: none;
-  font-size: 1.125rem;
+  font-size: 1rem;
 }
 
 /* ---------- a payment row that slides aside for its buttons ---------- */
@@ -582,7 +582,7 @@ button.page-head__sub:active {
   flex: none;
   margin-left: auto;
   padding-left: 8px;
-  font-size: 1.1875rem;
+  font-size: 1.0625rem;
 }
 
 .breakdown__dot {
@@ -907,7 +907,7 @@ button.page-head__sub:active {
 
 .led__amount {
   flex: none;
-  font-size: 1.25rem;
+  font-size: 1.125rem;
 }
 
 .led__amount.is-neutral {

@@ -1,4 +1,4 @@
-/* Design tokens: Inkstone Open Ledger. Dark only, by design: deep slate, soft rules, serif figures. */
+/* Design tokens: Inkstone Open Ledger. Dark only, by design: deep slate, soft rules, clear sans figures. */
 :root {
   color-scheme: dark;
 
@@ -53,14 +53,15 @@
 
   /* type: a neo-grotesk for words, a Baskerville for money */
   --font: system-ui, -apple-system, "SF Pro Text", "Inter", "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
-  --font-num: "Baskerville", "Baskerville Old Face", "Libre Baskerville", "Big Caslon", "Hoefler Text", Georgia, "Times New Roman", serif;
+  --font-num: system-ui, -apple-system, "SF Pro Display", "Inter", "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --num-weight: 500;
   --fs-xs: 0.75rem;
   --fs-sm: 0.8125rem;
   --fs-md: 0.9375rem;
   --fs-lg: 1.0625rem;
   --fs-xl: 1.375rem;
   --fs-title: 1.625rem;
-  --fs-hero: 3.5rem;
+  --fs-hero: 3.125rem;
 
   /* layout */
   --page-max: 520px;
