@@ -10,13 +10,20 @@ import { currentMonthKey, getUI, initNav, setUI } from "./ui/nav.js";
 import { closeAllSheets, refreshSheet, isSheetOpen } from "./ui/sheet.js";
 import { initTabbar } from "./ui/tabbar.js";
 import { initTopbar } from "./ui/topbar.js";
+import * as accountView from "./views/account.js";
+import * as activityView from "./views/activity.js";
 import * as fixedView from "./views/fixed.js";
 import * as monthView from "./views/month.js";
 import * as settingsView from "./views/settings.js";
 import * as welcomeView from "./views/welcome.js";
 import * as yearView from "./views/year.js";
 
-const VIEWS = { month: monthView, year: yearView, fixed: fixedView, settings: settingsView };
+const VIEWS = { month: monthView, year: yearView, fixed: fixedView, settings: settingsView, account: accountView, activity: activityView };
+
+/** The screen on show: a tab, or a screen opened from the Month tab (the tab bar still says Month). */
+function screenOf(ui) {
+  return ui.tab === "month" && ui.sub && !ui.monthsOverview ? ui.sub.kind : ui.tab;
+}
 
 const viewEl = document.getElementById("view");
 const tabbarEl = document.getElementById("tabbar");
@@ -26,6 +33,7 @@ const syncbarEl = document.getElementById("syncbar");
 let paintedTab = null;
 let paintedPlace = null;
 let paintedOverview = false;
+let monthScroll = 0; // where the Month screen was, to return there from a screen opened out of it
 
 const tileOf = (key) => viewEl.querySelector(`.year-tile[data-id="${key}"]`);
 
@@ -54,6 +62,7 @@ function playZoom(toOverview, origin) {
 
 // Where in time each screen is, so moving to another month or year can slide the right way.
 const PLACE = { month: (ui) => (ui.monthsOverview ? `all-${ui.monthKey.slice(0, 4)}` : ui.monthKey), year: (ui) => ui.year, fixed: (ui) => ui.fixedYear };
+const SUB_SCREENS = ["account", "activity"];
 
 /** Shows the state of sync beside the page title and as a line at the very top. */
 function paintSync() {
@@ -64,17 +73,21 @@ function paintSync() {
 }
 
 function activeView() {
-  return hasData() ? VIEWS[getUI().tab] ?? monthView : welcomeView;
+  return hasData() ? VIEWS[screenOf(getUI())] ?? monthView : welcomeView;
 }
 
 function render() {
   const ready = hasData();
   const tab = ready ? getUI().tab : "welcome";
+  const screen = ready ? screenOf(getUI()) : "welcome";
   tabbarEl.hidden = !ready;
-  const place = ready ? PLACE[tab]?.(getUI()) ?? null : null;
-  const entering = tab !== paintedTab;
+  const place = ready ? PLACE[screen]?.(getUI()) ?? null : null;
+  const entering = screen !== paintedTab;
+  const opening = entering && SUB_SCREENS.includes(screen) && paintedTab === "month";
+  const returning = entering && screen === "month" && SUB_SCREENS.includes(paintedTab);
+  if (opening) monthScroll = window.scrollY;
   const moved = !entering && place !== paintedPlace && paintedPlace !== null;
-  const overview = ready && tab === "month" && getUI().monthsOverview;
+  const overview = ready && screen === "month" && getUI().monthsOverview;
   const zoomed = !entering && overview !== paintedOverview;
   const zoomOrigin = zoomed && !overview ? originOf(tileOf(getUI().monthKey)) : "";
   const before = capture(viewEl, getState());
@@ -84,9 +97,11 @@ function render() {
   if (zoomed) {
     playZoom(overview, zoomOrigin);
     window.scrollTo(0, 0);
-  } else playEntrance(viewEl, entering ? "in" : moved ? (place > paintedPlace ? "next" : "prev") : null);
+  } else playEntrance(viewEl, opening ? "next" : returning ? "prev" : entering ? "in" : moved ? (place > paintedPlace ? "next" : "prev") : null);
+  if (opening || (entering && SUB_SCREENS.includes(screen))) window.scrollTo(0, 0);
+  else if (returning) window.scrollTo(0, monthScroll);
   settle(viewEl, before, { entering: entering || moved });
-  paintedTab = tab;
+  paintedTab = screen;
   paintedPlace = place;
   paintedOverview = overview;
   tabbar.setActive(ready ? tab : null);
@@ -121,6 +136,9 @@ viewEl.addEventListener("click", (event) => {
   if (target && !target.disabled) runViewAction(target, event);
 });
 
+// A screen with its own fields (the search box of Activity) hears about typing here.
+viewEl.addEventListener("input", (event) => activeView().onInput?.(event.target, event));
+
 // Table rows act as buttons: make them work from the keyboard too.
 viewEl.addEventListener("keydown", (event) => {
   if (event.key !== "Enter" && event.key !== " ") return;
@@ -133,10 +151,12 @@ viewEl.addEventListener("keydown", (event) => {
 tabbarEl.addEventListener("click", (event) => {
   const tabButton = event.target.closest("[data-tab]");
   if (tabButton) {
-    if (tabButton.dataset.tab === "month" && getUI().tab === "month" && getUI().monthsOverview) {
+    if (tabButton.dataset.tab === "month" && getUI().tab === "month" && getUI().sub && !getUI().monthsOverview) {
+      setUI({ sub: null }); // the Month tab leads back from a screen opened out of it
+    } else if (tabButton.dataset.tab === "month" && getUI().tab === "month" && getUI().monthsOverview) {
       setUI({ monthsOverview: false });
     } else if (tabButton.dataset.tab !== getUI().tab) {
-      setUI({ tab: tabButton.dataset.tab });
+      setUI({ tab: tabButton.dataset.tab, sub: null }); // a screen opened out of Month does not outlive leaving the tab
       window.scrollTo(0, 0);
       tabbar.expand();
     }
@@ -146,7 +166,9 @@ tabbarEl.addEventListener("click", (event) => {
   if (event.target.closest("[data-action='add']")) {
     const ui = getUI();
     const key = ui.tab === "month" ? ui.monthKey : currentMonthKey();
-    openEntrySheet({ type: ui.tab === "fixed" ? "fixed" : "expense", date: monthView.defaultDateFor(key) });
+    // From an account's own screen, a new entry starts on that account.
+    const prefill = screenOf(ui) === "account" ? { accountId: ui.sub.id } : null;
+    openEntrySheet({ type: ui.tab === "fixed" ? "fixed" : "expense", date: monthView.defaultDateFor(key), prefill });
   }
 });
 
@@ -154,7 +176,7 @@ tabbarEl.addEventListener("click", (event) => {
 const PINCH_OUT = 0.82;
 const PINCH_IN = 1.18;
 onPinch(viewEl, {
-  canPinch: () => hasData() && getUI().tab === "month" && !isSheetOpen(),
+  canPinch: () => hasData() && screenOf(getUI()) === "month" && !isSheetOpen(),
   onMove: (ratio) => {
     if (motionOff()) return;
     const scale = Math.max(0.72, Math.min(1.22, ratio));
@@ -193,6 +215,8 @@ render();
 onSyncChange(() => {
   if (hasData() && getUI().tab === "settings" && !isSheetOpen()) render();
   else paintSync();
+  // The sync sheet shows live status too.
+  if (settingsView.showsSyncStatus()) refreshSheet();
 });
 initSync();
 

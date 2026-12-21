@@ -10,8 +10,8 @@ import { badge, formError } from "../ui/parts.js";
 import { openSheet, refreshSheet } from "../ui/sheet.js";
 import { openEntrySheet } from "./entry.js";
 
-/** `date` is the day new entries get (today for the current month). */
-export function openCheckSheet(key, date) {
+/** `date` is the day new entries get (today for the current month). `focusId`: the account to bring into view. */
+export function openCheckSheet(key, date, focusId = null) {
   const first = monthSummary(getState(), key);
   const blocked = first.unassigned !== 0;
   const texts = Object.fromEntries(first.accounts.map((a) => [a.account.id, toInputText(a.closing)]));
@@ -110,6 +110,16 @@ export function openCheckSheet(key, date) {
       "undo-adjustments": undoAll,
       "as-expense": (el) => settle(el.dataset.id, "entry"),
       "as-income": (el) => settle(el.dataset.id, "entry"),
+    },
+    onMount: (sheetEl) => {
+      if (!focusId) return;
+      const field = [...sheetEl.querySelectorAll(".check__input")].find((input) => input.name === focusId);
+      focusId = null; // only the first time the sheet appears
+      if (!field) return;
+      field.focus({ preventScroll: true });
+      field.select();
+      // Once the sheet has settled in place; while it slides in, positions are off.
+      requestAnimationFrame(() => field.scrollIntoView({ block: "nearest" }));
     },
     onInput: (el, event) => {
       if (!(el.name in texts)) return;

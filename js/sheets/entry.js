@@ -18,7 +18,7 @@ const TYPES = [
   { value: "transfer", label: "Transfer" },
   { value: "fixed", label: "Fixed" },
 ];
-const TYPE_NOUN = { expense: "Expense", income: "Income", transfer: "Transfer", fixed: "Fixed payment" };
+const TYPE_NOUN = { expense: "Expense", income: "Income", transfer: "Transfer", fixed: "Fixed payment", adjust: "Balance adjustment" };
 // Laid out like a phone keypad: three columns, with the comma and delete either side of zero.
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ",", "0", "back"];
 const MAX_WHOLE_DIGITS = 8;
@@ -62,6 +62,7 @@ function initialForm(state, { entry, type, date, fixedId, prefill }) {
       sourceId: entry.sourceId ?? null,
       fixedId: entry.fixedId ?? null,
       paidBy: entry.paidBy ?? "me",
+      direction: entry.direction ?? "up",
       error: "",
     };
   }
@@ -83,6 +84,7 @@ function initialForm(state, { entry, type, date, fixedId, prefill }) {
     sourceId: state.sources.length === 1 ? state.sources[0].id : null,
     fixedId,
     paidBy: "me",
+    direction: "up",
     error: "",
   };
 }
@@ -101,6 +103,7 @@ function toEntryInput(form) {
     return { ...base, sourceId: form.sourceId, accountId: form.accountId, ...looseFlags(form) };
   }
   if (form.type === "transfer") return { ...base, accountId: form.accountId, toAccountId: form.toAccountId };
+  if (form.type === "adjust") return { ...base, accountId: form.accountId, direction: form.direction };
   return { ...base, fixedId: form.fixedId, paidBy: form.paidBy, accountId: form.accountId };
 }
 
@@ -147,6 +150,16 @@ function fieldsFor(state, form) {
   if (form.type === "transfer") {
     return group("From", accountTiles(state, "pick-account", form.accountId), { five: true })
       + group("To", accountTiles(state, "pick-to", form.toAccountId, form.accountId), { five: true });
+  }
+  if (form.type === "adjust") {
+    // A correction of one account. It stays a correction: it cannot be turned into income or an expense here.
+    const direction = `<div class="field"><span class="field__label">The balance goes</span>${segmented({
+      action: "pick-direction",
+      value: form.direction,
+      options: [{ value: "up", label: "Up" }, { value: "down", label: "Down" }],
+    })}</div>`;
+    return group("Account", accountTiles(state, "pick-account", form.accountId), { five: true }) + direction
+      + `<p class="hint">${icon("info", { size: 16 })}<span>An adjustment changes this account and the remaining amount. It is not counted as income or as an expense.</span></p>`;
   }
   const fixed = preview.years[String(yearOf(key))].fixed
     .map((f) => pickTile({ action: "pick-fixed", id: f.id, label: f.name, iconName: f.icon, color: f.color, selected: f.id === form.fixedId }))
@@ -280,7 +293,7 @@ export function openEntrySheet({ entry = null, type = "expense", date, fixedId =
   };
 
   openSheet({
-    title: form.editingId ? `Edit ${TYPE_NOUN[form.type].toLowerCase()}` : "New entry",
+    title: form.editingId ? `Edit ${form.type === "adjust" ? "adjustment" : TYPE_NOUN[form.type].toLowerCase()}` : "New entry",
     tall: true,
     full: true, // same height for every entry type, so switching type does not make the sheet jump
     headEnd: () => (form.editingId
@@ -299,6 +312,7 @@ export function openEntrySheet({ entry = null, type = "expense", date, fixedId =
       "pick-source": (el) => set({ sourceId: el.dataset.id }),
       "pick-fixed": (el) => pickFixed(el.dataset.id),
       "pick-payer": (el) => set({ paidBy: el.dataset.id }),
+      "pick-direction": (el) => set({ direction: el.dataset.id === "down" ? "down" : "up" }),
       "fill-full": () => {
         const full = fullAmountFor(getState(), form);
         if (full) set({ amountText: toInputText(full.amount) });

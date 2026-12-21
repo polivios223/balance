@@ -76,17 +76,19 @@ export function openOpeningSheet(key, focusId = null) {
           <label class="row row--input">
             ${badge(a.icon, a.color)}
             <span class="row__name">${esc(a.name)}</span>
-            <input class="input input--amount num" type="text" inputmode="decimal" name="${esc(a.id)}" value="${esc(texts[a.id] ?? "")}" placeholder="0" autocomplete="off" aria-label="${esc(a.name)} opening balance">
+            <input class="input input--amount" type="text" inputmode="decimal" name="${esc(a.id)}" value="${esc(texts[a.id] ?? "")}" placeholder="0" autocomplete="off" aria-label="${esc(a.name)} opening balance">
           </label>`).join("")}
       </div>
-      <div class="total-line"><span>Total</span><span id="opening-total" class="num">${formatMoney(total())}</span></div>
-      <label class="field">
-        <span class="field__label">Salary included in these amounts (€)</span>
-        <input class="input" type="text" inputmode="decimal" name="__salary" value="${esc(salaryText)}" placeholder="0" autocomplete="off">
+      <div class="total-line"><span>Total opening balance</span><span id="opening-total" class="num">${formatMoney(total())}</span></div>
+      <label class="row row--input row--plain">
+        <span class="row__name">Salary included in these amounts</span>
+        <input class="input input--amount" type="text" inputmode="decimal" name="__salary" value="${esc(salaryText)}" placeholder="0" autocomplete="off" aria-label="Salary included in these amounts, in euros">
       </label>
-      ${formError(error)}
-      <button class="btn btn--primary btn--block" data-action="save">Save opening balances</button>
-      ${opening.source === "manual" ? `<button class="btn btn--ghost btn--block" data-action="use-carried">Use last month's remaining amounts instead</button>` : ""}`,
+      ${opening.source === "manual" ? `<button class="link-btn link-btn--block" data-action="use-carried">Use last month's remaining amounts instead</button>` : ""}
+      <div class="sticky-foot">
+        ${formError(error)}
+        <button class="btn btn--primary btn--block" data-action="save">Save opening balances</button>
+      </div>`,
     actions: { save, "use-carried": useCarried },
     onMount: (sheetEl) => {
       if (!focusId) return;

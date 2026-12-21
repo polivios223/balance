@@ -1,33 +1,40 @@
-/* Design tokens. Dark only, by design: flat black, neutral greys, one quiet accent. */
+/* Design tokens: Inkstone Open Ledger. Dark only, by design: deep slate, soft rules, serif figures. */
 :root {
   color-scheme: dark;
 
-  /* surfaces */
-  --bg: #000000;
-  --surface: #1c1c1e;
-  --surface-top: #222225;
-  --surface-low: #19191b;
-  --edge: inset 0 1px 0 rgba(255, 255, 255, 0.075), inset 0 0 0 1px rgba(255, 255, 255, 0.03);
-  --surface-2: #2c2c2e;
-  --surface-3: #3a3a3c;
-  --line: rgba(255, 255, 255, 0.08);
-  --line-strong: rgba(255, 255, 255, 0.16);
+  /* the page */
+  --bg: #0c151b;
+  --bg-row: #101b22;            /* a solid stand-in for the page, where a row must cover what is behind it */
+  --slate: #13232c;
+  --cool: #24414e;
+
+  /* surfaces that hold something: sheets, fields, keys */
+  --surface: #17252e;
+  --sheet-top: #1b2b35;
+  --sheet-low: #131f27;
+  --surface-2: #1f303a;
+  --surface-3: #2c404c;
+  --field: rgba(223, 236, 244, 0.06);
+  --field-press: rgba(223, 236, 244, 0.14);
+  --selected: linear-gradient(180deg, #4b6278, #3a4f62);
+  --line: rgba(224, 234, 239, 0.075);
+  --line-strong: rgba(224, 234, 239, 0.15);
 
   /* ink */
-  --text: #ffffff;
-  --text-2: #a1a1a8;
-  --text-3: #7d7d84;
+  --text: #f3f4f4;
+  --text-2: #a8b1b6;
+  --text-3: #818c92;
 
   /* actions and meaning */
-  --primary: #ffffff;
-  --primary-ink: #000000;
-  --accent: #4c9dff;
-  --on: #30d158;
-  --positive: #3ed364;
-  --negative: #ff6b62;
-  --danger: #ff453a;
+  --primary: #f6f7f7;
+  --primary-ink: #0b1216;
+  --accent: #7fb2dc;
+  --on: #4fbf7c;
+  --positive: #6fd19a;
+  --negative: #f08d80;
+  --danger: #d9534a;
 
-  /* categorical hues for data and icons (validated dark steps, fixed order) */
+  /* categorical hues for data and icons (fixed order; the saved colour keys) */
   --c1: #338ced;
   --c2: #e76624;
   --c3: #00a888;
@@ -37,10 +44,6 @@
   --c7: #9887ef;
   --c8: #eb6263;
 
-  /* chart chrome */
-  --grid: #2c2c2e;
-  --axis: #48484a;
-
   /* shape */
   --r-sm: 12px;
   --r-md: 16px;
@@ -48,19 +51,20 @@
   --r-xl: 28px;
   --tap: 44px;
 
-  /* type */
-  --font-num: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font: system-ui, -apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  /* type: a neo-grotesk for words, a Baskerville for money */
+  --font: system-ui, -apple-system, "SF Pro Text", "Inter", "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --font-num: "Baskerville", "Baskerville Old Face", "Libre Baskerville", "Big Caslon", "Hoefler Text", Georgia, "Times New Roman", serif;
   --fs-xs: 0.75rem;
   --fs-sm: 0.8125rem;
   --fs-md: 0.9375rem;
   --fs-lg: 1.0625rem;
   --fs-xl: 1.375rem;
-  --fs-title: 2.125rem;
-  --fs-hero: 2.75rem;
+  --fs-title: 1.625rem;
+  --fs-hero: 3.5rem;
 
   /* layout */
   --page-max: 520px;
+  --page-pad: 22px;
   --gutter: 16px;
   --tabbar-h: 64px;
   --tabbar-gap: 10px;
@@ -70,7 +74,7 @@
   --ease: cubic-bezier(0.22, 0.8, 0.26, 1);
 }
 
-/* tint helpers: an entity's colour, used for its icon and its bar */
+/* tint helpers: an entity's colour, used for its glyph and its bar */
 .tint-c1 { --tint: var(--c1); }
 .tint-c2 { --tint: var(--c2); }
 .tint-c3 { --tint: var(--c3); }

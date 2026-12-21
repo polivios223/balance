@@ -3,7 +3,7 @@
 import { icon } from "../icons.js";
 import { exportBackup, pickBackupFile, shareFile } from "../backup.js";
 import { buildExcelFile } from "../export-excel.js";
-import { formatMoney, parseAmount, toInputText } from "../format.js";
+import { parseAmount, toInputText } from "../format.js";
 import {
   addAccount, addSource, isAccountUsed, removeAccount, removeSource, setSalary, updateAccount, updateSource,
 } from "../model.js";
@@ -13,17 +13,17 @@ import { disconnect, getSafetyCopy, getSyncInfo, isConnected, restoreSafetyCopy,
 import { dispatch, getPref, getState, hasData, replaceState, setPref } from "../store.js";
 import { esc, toast } from "../ui/dom.js";
 import { setUI } from "../ui/nav.js";
-import { badge, card, chip, formError } from "../ui/parts.js";
-import { closeAllSheets, closeSheet, confirmSheet, openSheet, refreshSheet } from "../ui/sheet.js";
+import { badge, card, chip, formError, money, navRow } from "../ui/parts.js";
+import { closeAllSheets, closeSheet, confirmSheet, isSheetOpen, openSheet, refreshSheet } from "../ui/sheet.js";
 
-export const APP_VERSION = "1.13.0";
+export const APP_VERSION = "2.0.0";
 
 function listRows(items, action, { showArchived = false } = {}) {
   return items.map((item) => `
     <button class="row row--tap" data-action="${action}" data-id="${esc(item.id)}">
       ${badge(item.icon, item.color)}
       <span class="row__name">${esc(item.name)}${showArchived && item.archived ? `<span class="row__hint">Archived</span>` : ""}</span>
-      <span class="row__end faint">${icon("pencil", { size: 16 })}</span>
+      <span class="nav-row__chev">${icon("pencil", { size: 15 })}</span>
     </button>`).join("");
 }
 
@@ -59,23 +59,6 @@ function editSource(source) {
       run: (state) => removeSource(state, source.id),
       doneMessage: "Income source deleted",
     },
-  });
-}
-
-function salaryCard(state) {
-  const account = state.accounts.find((a) => a.id === state.salary.accountId);
-  const value = state.salary.amount > 0 ? `${formatMoney(state.salary.amount)}${account ? ` into ${esc(account.name)}` : ""}` : "Not set";
-  return card({
-    title: "Monthly salary",
-    body: `
-      <p class="card__text">Added to the opening balances when a new month starts, so each month opens with last month's remaining amount plus your salary.</p>
-      <div class="rows">
-        <button class="row row--tap" data-action="edit-salary">
-          ${badge("briefcase", "c3")}
-          <span class="row__name">${value}</span>
-          <span class="row__end faint">${icon("pencil", { size: 16 })}</span>
-        </button>
-      </div>`,
   });
 }
 
@@ -170,6 +153,15 @@ function syncStatusLine(info) {
   return when ? `Up to date. Last synced ${when}.` : "Connected.";
 }
 
+/** The few words shown on the Settings row itself. */
+function syncShort(info) {
+  if (!info.connected) return "Not connected";
+  if (info.phase === "syncing") return "Syncing…";
+  if (info.phase === "offline") return "Offline";
+  if (info.phase === "error") return "Needs attention";
+  return info.pending ? "Waiting to sync" : "Up to date";
+}
+
 const shortWhen = (iso) => (iso
   ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
   : "an unknown time");
@@ -178,37 +170,30 @@ const shortWhen = (iso) => (iso
 function restoreRow() {
   const copy = getSafetyCopy();
   if (!copy) return "";
-  return `
-    <button class="row row--tap" data-action="sync-restore">
-      ${badge("rotate-ccw", "c4")}
-      <span class="row__name">Restore previous version<span class="row__hint">What this device had before sync replaced it on ${esc(shortWhen(copy.savedAt))}</span></span>
-    </button>`;
+  return navRow({
+    action: "sync-restore", iconName: "rotate-ccw", color: "c4", label: "Restore previous version",
+    hint: `What this device had before sync replaced it on ${shortWhen(copy.savedAt)}`,
+  });
 }
 
-function syncCard() {
+function syncBody() {
   const info = getSyncInfo();
   if (!info.connected) {
-    return card({
-      title: "Sync",
-      body: `
-        <p class="card__text">See the same data on your phone and computer. It is kept in one file in a private GitHub repository of yours, and each device updates it automatically.</p>
-        <button class="btn btn--ghost btn--block" data-action="sync-connect">${icon("repeat", { size: 18 })}<span>Connect sync</span></button>
-        <div class="rows">${restoreRow()}</div>`,
-    });
+    return `
+      <p class="sheet__text">See the same data on your phone and computer. It is kept in one file in a private GitHub repository of yours, and each device updates it automatically.</p>
+      <button class="btn btn--primary btn--block" data-action="sync-connect">${icon("repeat", { size: 18 })}<span>Connect sync</span></button>
+      <div class="rows">${restoreRow()}</div>`;
   }
-  return card({
-    title: "Sync",
-    body: `
-      <div class="rows">
-        <div class="row">${badge(info.encrypted ? "lock" : "repeat", info.phase === "error" ? "c2" : "c3")}<span class="row__name">${esc(info.repo)}<span class="row__hint">${info.encrypted ? "Encrypted with your passphrase" : "Private repository, not encrypted"}</span></span></div>
-      </div>
-      <p class="card__text${info.phase === "error" ? " neg" : " faint"}" aria-live="polite">${esc(syncStatusLine(info))}</p>
-      <div class="btn-row">
-        <button class="btn btn--primary" data-action="sync-now" ${info.phase === "syncing" ? "disabled" : ""}>${icon("rotate-ccw", { size: 18 })}<span>Sync now</span></button>
-        <button class="btn btn--ghost" data-action="sync-disconnect">Disconnect</button>
-      </div>
-      <div class="rows">${restoreRow()}</div>`,
-  });
+  return `
+    <div class="rows">
+      <div class="row row--static">${badge(info.encrypted ? "lock" : "repeat", info.phase === "error" ? "c2" : "c3")}<span class="row__name">${esc(info.repo)}<span class="row__hint">${info.encrypted ? "Encrypted with your passphrase" : "Private repository, not encrypted"}</span></span></div>
+    </div>
+    <p class="sheet__text${info.phase === "error" ? " neg" : ""}" aria-live="polite">${esc(syncStatusLine(info))}</p>
+    <div class="btn-row">
+      <button class="btn btn--primary" data-action="sync-now" ${info.phase === "syncing" ? "disabled" : ""}>${icon("rotate-ccw", { size: 18 })}<span>Sync now</span></button>
+      <button class="btn btn--ghost" data-action="sync-disconnect">Disconnect</button>
+    </div>
+    <div class="rows">${restoreRow()}</div>`;
 }
 
 function backupNote() {
@@ -216,70 +201,215 @@ function backupNote() {
   return last ? `Last backup saved on ${esc(last)}.` : "No backup saved yet.";
 }
 
+// ---------- sheets behind the rows ----------
+
+let syncSheetOpen = false;
+/** True while the sheet that shows live sync status is on screen, so it can be kept current. */
+export const showsSyncStatus = () => syncSheetOpen;
+
+const findAccount = (id) => getState().accounts.find((a) => a.id === id);
+const findSource = (id) => getState().sources.find((s) => s.id === id);
+
+function openAccountsSheet() {
+  openSheet({
+    title: "Accounts",
+    tall: true,
+    render: () => `
+      <p class="sheet__text">Where your money is. Tap an account to rename it, change its icon or colour, or archive it.</p>
+      <div class="rows">${listRows(getState().accounts, "edit-account", { showArchived: true })}</div>
+      ${navRow({ action: "add-account", iconName: "plus", plain: true, label: "Add account" })}`,
+    actions: {
+      "add-account": () => editAccount(null),
+      "edit-account": (el) => {
+        const account = findAccount(el.dataset.id);
+        if (account) editAccount(account);
+      },
+    },
+  });
+}
+
+function openSourcesSheet() {
+  openSheet({
+    title: "Other income sources",
+    tall: true,
+    render: () => `
+      <p class="sheet__text">Where income other than your salary comes from.</p>
+      <div class="rows">${listRows(getState().sources, "edit-source")}</div>
+      ${navRow({ action: "add-source", iconName: "plus", plain: true, label: "Add income source" })}`,
+    actions: {
+      "add-source": () => editSource(null),
+      "edit-source": (el) => {
+        const source = findSource(el.dataset.id);
+        if (source) editSource(source);
+      },
+    },
+  });
+}
+
+function openSyncSettings() {
+  syncSheetOpen = true;
+  openSheet({
+    title: "Sync",
+    tall: true,
+    render: syncBody,
+    actions: {
+      "sync-connect": () => openSyncSheet(),
+      "sync-now": syncNowAction,
+      "sync-restore": restoreAction,
+      "sync-disconnect": async () => {
+        await disconnectAction();
+        if (isSheetOpen()) refreshSheet();
+      },
+    },
+    onClose: () => {
+      syncSheetOpen = false;
+    },
+  });
+}
+
+function openEncryptionSheet() {
+  const info = getSyncInfo();
+  const body = !info.connected
+    ? `<p class="sheet__text">Encryption protects the synced file. Sync is not connected on this device, so there is no synced file to protect. Your data here stays on this device.</p>
+       <p class="sheet__text">When you connect sync you can set a passphrase. The file is then encrypted on this device before it is uploaded.</p>`
+    : info.encrypted
+      ? `<p class="sheet__text">The synced file is encrypted with your passphrase before it leaves this device. Without the passphrase nobody can read it, GitHub included.</p>
+         <p class="sheet__text">Use the same passphrase on every device. If you forget it, the synced copy cannot be read; the data on your devices is not affected.</p>`
+      : `<p class="sheet__text">The synced file is not encrypted. It is protected by your repository being private.</p>
+         <p class="sheet__text">To turn encryption on: open Sync, disconnect, then connect again and enter a passphrase. Do the same on every other device, with the same passphrase. Your data stays on this device while you do it.</p>`;
+  openSheet({
+    title: "Sync encryption",
+    render: () => `
+      <div class="rows"><div class="row row--static">${badge("lock", info.encrypted ? "c3" : "c4")}<span class="row__name">${info.encrypted ? "On" : info.connected ? "Not enabled" : "Sync is off"}</span></div></div>
+      ${body}
+      ${info.connected || info.encrypted ? `<button class="btn btn--ghost btn--block" data-action="open-sync">Open Sync</button>` : `<button class="btn btn--ghost btn--block" data-action="open-sync">Set up sync</button>`}`,
+    actions: {
+      "open-sync": () => {
+        closeSheet();
+        openSyncSettings();
+      },
+    },
+  });
+}
+
+function openBackupSheet() {
+  openSheet({
+    title: "Backup & restore",
+    render: () => `
+      <p class="sheet__text">${isConnected() ? "A backup file is an extra copy you control, separate from sync." : "Your data is stored only on this device. Save a backup file to iCloud Drive or OneDrive now and then, so a lost or reset phone does not take your records with it."}</p>
+      <p class="sheet__text">${backupNote()}</p>
+      <div class="btn-row">
+        <button class="btn btn--primary" data-action="export">${icon("download", { size: 18 })}<span>Save backup</span></button>
+        <button class="btn btn--ghost" data-action="import">${icon("upload", { size: 18 })}<span>Import</span></button>
+      </div>
+      <p class="sheet__text sheet__text--note">Importing replaces everything in the app with the file's contents, after asking you to confirm.</p>`,
+    actions: {
+      export: async () => {
+        await exportAction();
+        if (isSheetOpen()) refreshSheet();
+      },
+      import: () => importBackupFlow(),
+    },
+  });
+}
+
+function openPrivacySheet() {
+  const synced = isConnected();
+  openSheet({
+    title: "Privacy",
+    render: () => `
+      <div class="rows"><div class="row row--static">${badge("shield-check", "c3")}<span class="row__name">${synced ? "On this device and in your private repository" : "Stays on this device"}</span></div></div>
+      <p class="sheet__text">${synced ? "Your data is sent only to your own GitHub repository. No bank connection. Works offline." : "No account, no server, no bank connection. Works offline."}</p>
+      <p class="sheet__text">Every figure is one you typed in. The app has no analytics and loads nothing from other sites.</p>`,
+  });
+}
+
+// ---------- the screen ----------
+
+function group(title, rows) {
+  return card({ title, cls: "card--group", body: `<div class="rows">${rows}</div>` });
+}
+
 export function render() {
   const state = getState();
-  const addBtn = (action, label) =>
-    `<button class="link-btn link-btn--row" data-action="${action}">${icon("plus", { size: 16 })}<span>${label}</span></button>`;
+  const info = getSyncInfo();
+  const salaryAccount = state.accounts.find((a) => a.id === state.salary.accountId);
+  const active = state.accounts.filter((a) => !a.archived).length;
+  const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const lastBackup = getPref("lastExport", null);
   return `
-    <header class="page-head"><div class="page-head__text"><h1 class="page-head__title">Settings</h1></div></header>
-    ${salaryCard(state)}
-    ${card({ title: "Accounts", body: `<div class="rows">${listRows(state.accounts, "edit-account", { showArchived: true })}</div>${addBtn("add-account", "Add account")}` })}
-    ${card({ title: "Other income sources", body: `<div class="rows">${listRows(state.sources, "edit-source")}</div>${addBtn("add-source", "Add income source")}` })}
-    ${syncCard()}
-    ${card({
-      title: "Backup",
-      body: `
-        <p class="card__text">${isConnected() ? "A backup file is an extra copy you control, separate from sync." : "Your data is stored only on this device. Save a backup file to iCloud Drive or OneDrive now and then, so a lost or reset phone does not take your records with it."}</p>
-        <p class="card__text faint">${backupNote()}</p>
-        <div class="btn-row">
-          <button class="btn btn--primary" data-action="export">${icon("download", { size: 18 })}<span>Save backup</span></button>
-          <button class="btn btn--ghost" data-action="import">${icon("upload", { size: 18 })}<span>Import</span></button>
-        </div>`,
-    })}
-    ${card({
-      title: "Excel",
-      body: `
-        <p class="card__text">Get everything as an Excel file: every payment, each month's totals, expenses per category and your fixed expenses.</p>
-        <button class="btn btn--ghost btn--block" data-action="export-excel">${icon("file-text", { size: 18 })}<span>Export to Excel</span></button>`,
-    })}
-    ${card({
-      title: "Privacy",
-      body: `
-        <div class="rows">
-          <div class="row">${badge("shield-check", "c3")}<span class="row__name">${isConnected() ? "On this device and in your private repository" : "Stays on this device"}<span class="row__hint">${isConnected() ? "Sent only to your own GitHub repository. No bank connection. Works offline." : "No account, no server, no bank connection. Works offline."}</span></span></div>
-        </div>`,
-    })}
-    ${card({
-      title: "Danger zone",
-      body: `<button class="btn btn--danger-ghost btn--block" data-action="erase">${icon("trash-2", { size: 18 })}<span>Erase all data</span></button>`,
-    })}
-    <p class="footnote">Balance ${APP_VERSION} · Icons by Phosphor (MIT)</p>`;
+    <header class="page-head page-head--plain"><div class="page-head__text"><h1 class="page-head__title">Settings</h1></div></header>
+    ${group("Financial preferences", `
+      ${navRow({ action: "edit-salary", iconName: "wallet", color: "c3", label: "Monthly salary", hint: state.salary.amount > 0 && salaryAccount ? `Into ${salaryAccount.name}` : "", value: state.salary.amount > 0 ? money(state.salary.amount) : "Not set" })}
+      ${navRow({ action: "open-accounts", iconName: "landmark", color: "c1", label: "Accounts", value: count(active, "account", "accounts") })}
+      ${navRow({ action: "open-sources", iconName: "layers", color: "c4", label: "Other income sources", value: count(state.sources.length, "source", "sources") })}`)}
+    ${group("Data & privacy", `
+      ${navRow({ action: "open-sync", iconName: "sync", color: info.phase === "error" || info.phase === "offline" ? "c8" : "c3", label: "Sync", value: esc(syncShort(info)) })}
+      ${navRow({ action: "open-encryption", iconName: "lock", color: "c7", label: "Sync encryption", value: !info.connected ? "Sync is off" : info.encrypted ? "On" : "Not enabled" })}
+      ${navRow({ action: "open-backup", iconName: "archive", color: "c1", label: "Backup & restore", value: lastBackup ? esc(lastBackup) : "No backup saved" })}
+      ${navRow({ action: "export-excel", iconName: "file-text", color: "c6", label: "Export to Excel", hint: "Every payment, month, category and fixed expense" })}
+      ${navRow({ action: "open-privacy", iconName: "shield-check", color: "c1", label: "Privacy", value: isConnected() ? "Device and your repository" : "Stays on this device" })}`)}
+    ${group("Danger zone", navRow({ action: "erase", iconName: "trash-2", label: "Erase all data", danger: true, plain: true }))}
+    ${group("About", `<div class="row row--static">${badge("info", "c1")}<span class="row__name">Version</span><span class="row__end"><span class="num">${APP_VERSION}</span></span></div>`)}
+    <p class="footnote">Icons by Phosphor (MIT)</p>`;
+}
+
+async function exportAction() {
+  try {
+    const outcome = await exportBackup(getState());
+    if (outcome === "cancelled") return;
+    setPref("lastExport", new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }));
+    toast(outcome === "shared" ? "Backup ready to save" : "Backup downloaded");
+    setUI({});
+  } catch (error) {
+    console.error("Backup failed", error);
+    toast("The backup could not be created.", { tone: "error" });
+  }
+}
+
+async function syncNowAction() {
+  const outcome = await syncNow();
+  if (outcome === "received") toast("Newer data loaded");
+  else if (outcome === "sent") toast("Changes synced");
+  else if (outcome === "same") toast("Already up to date");
+}
+
+async function restoreAction() {
+  const copy = getSafetyCopy();
+  if (!copy) return;
+  const yes = await confirmSheet({
+    title: "Restore the previous version?",
+    body: `This brings back what this device had before sync replaced it on ${shortWhen(copy.savedAt)}: ${copy.entries} entries across ${copy.months} months. ${isConnected() ? "It then syncs to your other devices as the newest version. " : ""}What you see now is set aside, so you can switch back the same way.`,
+    confirmLabel: "Restore",
+  });
+  if (!yes) return;
+  try {
+    if (restoreSafetyCopy()) toast("Previous version restored");
+  } catch (error) {
+    console.error("Could not restore", error);
+    toast("The previous version could not be restored.", { tone: "error" });
+  }
+}
+
+async function disconnectAction() {
+  const yes = await confirmSheet({
+    title: "Disconnect sync?",
+    body: "This device stops syncing and forgets the access key. The data stays on this device and in your repository.",
+    confirmLabel: "Disconnect",
+  });
+  if (!yes) return;
+  disconnect();
+  toast("Sync disconnected");
 }
 
 export const actions = {
   "edit-salary": () => editSalary(),
-  "add-account": () => editAccount(null),
-  "edit-account": (el) => {
-    const account = getState().accounts.find((a) => a.id === el.dataset.id);
-    if (account) editAccount(account);
-  },
-  "add-source": () => editSource(null),
-  "edit-source": (el) => {
-    const source = getState().sources.find((s) => s.id === el.dataset.id);
-    if (source) editSource(source);
-  },
-  export: async () => {
-    try {
-      const outcome = await exportBackup(getState());
-      if (outcome === "cancelled") return;
-      setPref("lastExport", new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }));
-      toast(outcome === "shared" ? "Backup ready to save" : "Backup downloaded");
-      setUI({});
-    } catch (error) {
-      console.error("Backup failed", error);
-      toast("The backup could not be created.", { tone: "error" });
-    }
-  },
+  "open-accounts": () => openAccountsSheet(),
+  "open-sources": () => openSourcesSheet(),
+  "open-sync": () => openSyncSettings(),
+  "open-encryption": () => openEncryptionSheet(),
+  "open-backup": () => openBackupSheet(),
+  "open-privacy": () => openPrivacySheet(),
   "export-excel": async () => {
     try {
       const outcome = await shareFile(buildExcelFile(getState()), "Balance export");
@@ -288,40 +418,6 @@ export const actions = {
       console.error("Excel export failed", error);
       toast("The Excel file could not be created.", { tone: "error" });
     }
-  },
-  import: () => importBackupFlow(),
-  "sync-connect": () => openSyncSheet(),
-  "sync-now": async () => {
-    const outcome = await syncNow();
-    if (outcome === "received") toast("Newer data loaded");
-    else if (outcome === "sent") toast("Changes synced");
-    else if (outcome === "same") toast("Already up to date");
-  },
-  "sync-restore": async () => {
-    const copy = getSafetyCopy();
-    if (!copy) return;
-    const yes = await confirmSheet({
-      title: "Restore the previous version?",
-      body: `This brings back what this device had before sync replaced it on ${shortWhen(copy.savedAt)}: ${copy.entries} entries across ${copy.months} months. ${isConnected() ? "It then syncs to your other devices as the newest version. " : ""}What you see now is set aside, so you can switch back the same way.`,
-      confirmLabel: "Restore",
-    });
-    if (!yes) return;
-    try {
-      if (restoreSafetyCopy()) toast("Previous version restored");
-    } catch (error) {
-      console.error("Could not restore", error);
-      toast("The previous version could not be restored.", { tone: "error" });
-    }
-  },
-  "sync-disconnect": async () => {
-    const yes = await confirmSheet({
-      title: "Disconnect sync?",
-      body: "This device stops syncing and forgets the access key. The data stays on this device and in your repository.",
-      confirmLabel: "Disconnect",
-    });
-    if (!yes) return;
-    disconnect();
-    toast("Sync disconnected");
   },
   erase: async () => {
     const yes = await confirmSheet({

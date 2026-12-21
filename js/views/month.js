@@ -11,9 +11,10 @@ import { openCategoriesSheet, openMonthPicker, openOpeningSheet } from "../sheet
 import { dispatch, getState, undo } from "../store.js";
 import { esc, euro, pct, toast } from "../ui/dom.js";
 import { currentMonthKey, getUI, setUI, toggleExpanded } from "../ui/nav.js";
-import { badge, card, emptyRow, emptyState, entryRow, money, switcher } from "../ui/parts.js";
+import { badge, card, emptyRow, emptyState, entryRow, fitClass, foldCard, money, navRow, switcher } from "../ui/parts.js";
 import { menuSheet } from "../ui/sheet.js";
 import { flashSaved } from "../ui/tabbar.js";
+import { resetActivity } from "./activity.js";
 
 /** A sensible date for a new entry in the month being viewed. */
 export function defaultDateFor(key) {
@@ -24,19 +25,14 @@ export function defaultDateFor(key) {
 }
 
 function hero(m) {
+  const text = formatMoney(m.remaining);
   return `
-    <section class="hero hero--center${m.remaining < 0 ? " hero--low" : m.remaining > 0 ? " hero--ok" : ""}">
+    <section class="hero">
       <span class="hero__label">Remaining</span>
-      <span class="hero__value" data-top="Remaining" data-count-key="month-remaining" data-count="${m.remaining}">${euro(formatMoney(m.remaining))}</span>
-      <dl class="hero__pills">
-        <div class="hero-pill tint-c1">
-          <span class="hero-pill__icon">${icon("wallet", { size: 20 })}</span>
-          <span class="hero-pill__text"><dt>Opening</dt><dd class="num" data-count-key="month-opening" data-count="${m.opening.total}">${formatMoney(m.opening.total)}</dd></span>
-        </div>
-        <div class="hero-pill tint-c2">
-          <span class="hero-pill__icon">${icon("receipt", { size: 20 })}</span>
-          <span class="hero-pill__text"><dt>Expenses</dt><dd class="num" data-count-key="month-spent" data-count="${m.spent}">${formatMoney(m.spent)}</dd></span>
-        </div>
+      <span class="hero__value num${fitClass(text)}" data-top="Remaining" data-count-key="month-remaining" data-count="${m.remaining}">${euro(text)}</span>
+      <dl class="hero__pair">
+        <div><dt>Opening</dt><dd class="num" data-count-key="month-opening" data-count="${m.opening.total}">${euro(formatMoney(m.opening.total))}</dd></div>
+        <div><dt>Expenses</dt><dd class="num" data-count-key="month-spent" data-count="${m.spent}">${euro(formatMoney(m.spent))}</dd></div>
       </dl>
     </section>`;
 }
@@ -52,20 +48,17 @@ function openingNotice(m) {
     <button class="notice" data-action="edit-opening">
       ${badge("wallet", "c1")}
       <span class="notice__text"><strong>${title}</strong>${esc(text)}</span>
-      <span class="notice__cta">${icon("chevron-right", { size: 18 })}</span>
+      <span class="notice__cta">${icon("chevron-right", { size: 16 })}</span>
     </button>`;
 }
 
 function accountsCard(m, open) {
   const visible = m.accounts.filter((a) => !a.account.archived || a.closing !== 0 || a.delta !== 0);
   const rows = visible.map((a) => `
-    <button class="row" data-action="edit-opening" data-hold="account" data-id="${esc(a.account.id)}" aria-label="${esc(a.account.name)}: set opening balance">
+    <button class="row" data-action="open-account" data-hold="account" data-id="${esc(a.account.id)}" aria-label="${esc(a.account.name)}: ${esc(formatMoney(a.closing))}, opening ${esc(formatMoney(a.opening))}. Open account">
       ${badge(a.account.icon, a.account.color)}
-      <span class="row__name">${esc(a.account.name)}</span>
-      <span class="row__end">
-        ${money(a.closing, { cls: "row__value" })}
-        <span class="row__delta">Opening ${money(a.opening)}</span>
-      </span>
+      <span class="row__name">${esc(a.account.name)}<span class="row__hint">Opening <span class="num">${formatMoney(a.opening)}</span></span></span>
+      <span class="row__end">${money(a.closing, { cls: "row__value" })}</span>
     </button>`).join("");
   const unassigned = m.unassigned !== 0
     ? `<div class="row">
@@ -75,18 +68,14 @@ function accountsCard(m, open) {
        </div>`
     : "";
   const held = visible.reduce((total, a) => total + a.closing, 0) + m.unassigned;
-  const total = `
-    <button class="card__total${open ? " is-open" : ""}" data-action="toggle-accounts" aria-expanded="${open}">
-      <span>In all accounts</span>
-      <span class="card__total-end">${money(held)}<span class="cat__chev">${icon("chevron-down", { size: 18 })}</span></span>
-    </button>`;
-  if (!open) return card({ title: "Accounts", cls: "card--folded", body: total });
-  return card({
+  return foldCard({
     title: "Accounts",
+    aside: money(held, { cls: "card__figure" }),
+    open,
+    action: "toggle-accounts",
     body: `
-      ${total}
       <div class="rows">${rows}${unassigned}</div>
-      <button class="link-btn link-btn--row" data-action="check-balances">${icon("circle-check", { size: 16 })}<span>Check against my real balances</span></button>`,
+      ${navRow({ action: "check-balances", iconName: "circle-check", plain: true, label: "Check against my real balances" })}`,
   });
 }
 
@@ -118,26 +107,34 @@ function categoryRow(state, row, total, ui) {
 }
 
 function expensesCard(state, m, ui) {
-  const open = ui.expensesOpen;
-  const total = `
-    <button class="card__total${open ? " is-open" : ""}" data-action="toggle-expenses" aria-expanded="${open}">
-      <span>Total so far</span>
-      <span class="card__total-end">${money(m.variable)}<span class="cat__chev">${icon("chevron-down", { size: 18 })}</span></span>
-    </button>`;
-  if (!open) return card({ title: "Expenses", cls: "card--folded", body: total });
   const rows = m.byCategory.map((row) => categoryRow(state, row, m.variable, ui)).join("");
   const toggle = `
     <button class="switch${ui.detailed ? " is-on" : ""}" data-action="toggle-detailed" role="switch" aria-checked="${ui.detailed}">
       <span class="switch__label">Detailed</span><span class="switch__track"><span class="switch__thumb"></span></span>
     </button>`;
-  return card({
+  return foldCard({
     title: "Expenses",
-    aside: toggle,
+    aside: money(m.variable, { cls: "card__figure" }),
+    open: ui.expensesOpen,
+    action: "toggle-expenses",
     body: `
-      ${total}
+      <div class="card__tools"><span>By category</span>${toggle}</div>
       <div class="cats">${rows || emptyRow("This month has no categories yet.")}</div>
-      <button class="link-btn link-btn--row" data-action="edit-categories">${icon("sliders-horizontal", { size: 16 })}<span>Edit this month's categories</span></button>`,
+      ${navRow({ action: "edit-categories", iconName: "sliders-horizontal", plain: true, label: "Edit this month's categories" })}`,
   });
+}
+
+/** The way into the full list of the month's entries, transfers and adjustments included. */
+function activityRow(m) {
+  const count = m.entryCount;
+  return `
+    <section class="card card--link">
+      <button class="card__head card__head--link" data-action="open-activity" aria-label="Activity: ${count} ${count === 1 ? "entry" : "entries"} in ${esc(monthName(m.key))}">
+        <span class="card__chev">${icon("list", { size: 18 })}</span>
+        <h2 class="card__title">Activity</h2>
+        <span class="card__aside"><span class="card__count">${count ? `${count} ${count === 1 ? "entry" : "entries"}` : "No entries yet"}</span><span class="nav-row__chev">${icon("chevron-right", { size: 16 })}</span></span>
+      </button>
+    </section>`;
 }
 
 function countersCard(m) {
@@ -155,14 +152,13 @@ function countersCard(m) {
           <button class="stepper__btn" data-action="counter-plus" data-id="${esc(c.id)}" aria-label="One more">${icon("plus", { size: 18 })}</button>
         </span>
       </div>
-      ${c.count > 0 ? `<button class="counter__book" data-action="book-counter" data-id="${esc(c.id)}"><span>Add to expenses</span><span class="num">${formatMoney(c.total)}</span></button>` : ""}
+      ${c.count > 0 ? navRow({ action: "book-counter", id: c.id, iconName: "arrow-right", plain: true, label: "Add to expenses", value: money(c.total) }) : ""}
     </div>`).join("");
   return card({
     title: "Counters",
-    cls: "card--quiet",
     body: `
       ${rows || emptyState({ iconName: "car", color: "c1", title: "No counters yet", text: "Count things you pay for later in one go, such as tolls." })}
-      <button class="link-btn link-btn--row" data-action="add-counter">${icon("plus", { size: 16 })}<span>Add counter</span></button>`,
+      ${navRow({ action: "add-counter", iconName: "plus", plain: true, label: "Add counter" })}`,
   });
 }
 
@@ -182,11 +178,13 @@ function incomeCard(state, m, ui) {
   }).join("");
   return card({
     title: "Other income",
-    cls: "card--quiet",
     aside: m.otherIncome > 0 ? money(m.otherIncome, { signed: true, cls: "card__figure" }) : "",
     body: `<div class="cats">${rows || emptyState({ iconName: "coins", color: "c3", title: "Only your salary so far", text: "Extra income you add raises the remaining amount." })}</div>`,
   });
 }
+
+/** A third of the screen is narrow: long figures step down in size. */
+const tileFit = (text) => (text.length > 12 ? " is-xlong" : text.length > 9 ? " is-long" : "");
 
 /** The Month screen zoomed out: all twelve months of the year, each with what was left and what was spent. */
 function overview(state, ui) {
@@ -194,12 +192,15 @@ function overview(state, ui) {
   const current = currentMonthKey();
   const tiles = yearSummary(state, year, current).months.map((m) => {
     const cls = `${m.key === ui.monthKey ? " is-selected" : ""}${m.key === current ? " is-today" : ""}${m.active ? "" : " is-empty"}`;
+    const left = formatWholeEuros(m.remaining);
+    const spent = `−${formatWholeEuros(m.spent)}`;
     const figures = m.active
-      ? `<span class="year-tile__value num${m.remaining < 0 ? " neg" : ""}">${formatWholeEuros(m.remaining)}</span>
-         <span class="year-tile__sub num">−${formatWholeEuros(m.spent)}</span>`
+      ? `<span class="year-tile__value num${m.remaining < 0 ? " neg" : ""}${tileFit(left)}">${left}</span>
+         <span class="year-tile__sub num${tileFit(spent)}">${spent}</span>`
       : `<span class="year-tile__value faint">—</span><span class="year-tile__sub">&nbsp;</span>`;
+    const said = m.active ? `: ${left} left, ${formatWholeEuros(m.spent)} spent` : ": nothing logged";
     return `
-      <button class="year-tile${cls}" data-action="open-month" data-id="${m.key}" aria-label="${esc(monthLabel(m.key))}">
+      <button class="year-tile${cls}" data-action="open-month" data-id="${m.key}" aria-label="${esc(monthLabel(m.key))}${esc(said)}"${m.key === ui.monthKey ? ` aria-current="true"` : ""}>
         <span class="year-tile__name">${esc(shortMonth(m.key))}</span>
         ${figures}
       </button>`;
@@ -229,10 +230,11 @@ export function render() {
     ${hero(m)}
     ${openingNotice(m)}
     ${m.spent === 0 && m.otherIncome === 0 && m.byCategory.every((row) => row.entries.length === 0)
-      ? card({ body: emptyState({ iconName: "receipt", color: "c2", title: `Nothing spent in ${monthName(ui.monthKey)} yet`, text: "Tap + below to add your first expense." }) })
+      ? card({ cls: "card--bare", body: emptyState({ iconName: "receipt", color: "c2", title: `Nothing spent in ${monthName(ui.monthKey)} yet`, text: "Tap + below to add your first expense." }) })
       : ""}
     ${expensesCard(state, m, ui)}
     ${accountsCard(m, ui.accountsOpen)}
+    ${activityRow(m)}
     ${countersCard(m)}
     ${incomeCard(state, m, ui)}`;
 }
@@ -339,7 +341,8 @@ export const holds = {
       items: [
         { label: `Add an expense from ${account.name}`, iconName: "plus", run: () => openEntrySheet({ type: "expense", date: defaultDateFor(key), prefill: { accountId: account.id } }) },
         { label: `Move money out of ${account.name}`, iconName: "repeat", run: () => openEntrySheet({ type: "transfer", date: defaultDateFor(key), prefill: { accountId: account.id } }) },
-        { label: "Check against my real balances", iconName: "circle-check", run: () => openCheckSheet(key, defaultDateFor(key)) },
+        { label: "Edit opening balances", iconName: "pencil", run: () => openOpeningSheet(key, account.id) },
+        { label: "Check against my real balances", iconName: "circle-check", run: () => openCheckSheet(key, defaultDateFor(key), account.id) },
       ],
     });
   },
@@ -360,6 +363,11 @@ export const actions = {
   "toggle-accounts": () => setUI({ accountsOpen: !getUI().accountsOpen }),
   "toggle-category": (el) => toggleExpanded(el.dataset.id),
   "edit-opening": (el) => openOpeningSheet(getUI().monthKey, el.dataset.id ?? null),
+  "open-account": (el) => setUI({ sub: { kind: "account", id: el.dataset.id } }),
+  "open-activity": () => {
+    resetActivity();
+    setUI({ sub: { kind: "activity" } });
+  },
   "edit-categories": () => openCategoriesSheet(getUI().monthKey),
   "add-counter": () => editCounter(null),
   "edit-counter": (el) => {

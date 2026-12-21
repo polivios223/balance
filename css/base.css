@@ -22,17 +22,20 @@ body {
   overscroll-behavior-y: none;
 }
 
-/* A faint wash of colour behind the page, so the glass has something to sit on. */
+/* Inkstone: one still layer behind everything. It does not move with the page, so
+   figures always sit on the same quiet ground. The picture is a small local file. */
 body::before {
   content: "";
   position: fixed;
-  inset: 0 0 auto;
-  height: 70vh;
+  inset: 0;
+  min-height: 100lvh;
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(70% 55% at 8% 0%, rgba(51, 140, 237, 0.17), transparent 70%),
-    radial-gradient(60% 45% at 100% 4%, rgba(152, 135, 239, 0.13), transparent 70%);
+    linear-gradient(180deg, rgba(12, 21, 27, 0) 45%, rgba(12, 21, 27, 0.55) 100%),
+    url("../img/inkstone.jpg") center top / cover no-repeat,
+    radial-gradient(90% 60% at 100% 12%, var(--cool), transparent 70%),
+    linear-gradient(180deg, var(--slate), var(--bg) 70%);
 }
 
 body.sheet-open {
@@ -104,13 +107,12 @@ button:disabled {
   max-width: var(--page-max);
   margin: 0 auto;
   min-height: 100dvh;
-  padding: calc(var(--safe-top) + 8px) var(--gutter) calc(var(--tabbar-h) + var(--tabbar-gap) + var(--safe-bottom) + 44px);
+  padding: calc(var(--safe-top) + 8px) var(--page-pad) calc(var(--tabbar-h) + var(--tabbar-gap) + var(--safe-bottom) + 56px);
 }
 
 .view {
   display: flex;
   flex-direction: column;
-  gap: 12px;
   animation: view-in 0.28s var(--ease);
 }
 
@@ -143,8 +145,11 @@ button:disabled {
   }
 }
 
+/* Figures: the serif, with lining digits of equal width so columns line up. */
 .num {
-  font-variant-numeric: tabular-nums;
+  font-family: var(--font-num);
+  font-variant-numeric: lining-nums tabular-nums;
+  font-weight: 400;
   white-space: nowrap;
 }
 

@@ -7,7 +7,7 @@ import { openEntrySheet } from "../sheets/entry.js";
 import { getState } from "../store.js";
 import { esc, euro, pct } from "../ui/dom.js";
 import { currentMonthKey, getUI, goToMonth, setUI } from "../ui/nav.js";
-import { badge, card, emptyRow, emptyState, entryRow, foldCard, money, switcher } from "../ui/parts.js";
+import { badge, card, emptyRow, emptyState, entryRow, fitClass, foldCard, money, switcher } from "../ui/parts.js";
 import { openSheet } from "../ui/sheet.js";
 
 // Parts take colours in a fixed order; anything past the last slot is grouped.
@@ -20,46 +20,47 @@ function withColours(parts, restLabel) {
   return [...kept, { name: restLabel, total: rest }].map((part, i) => ({ ...part, color: SLOTS[i] }));
 }
 
-/** A ring split into its parts, with the card's icon in the middle. */
-function ring({ parts, total, iconName, color, label }) {
+/** A ring split into its parts. */
+function ring({ parts, total, label }) {
   const live = parts.filter((part) => part.total > 0);
-  const gap = live.length > 1 ? 2.2 : 0; // a sliver of the card between neighbours
+  const gap = live.length > 1 ? 2.2 : 0; // a sliver of the page between neighbours
   let offset = 0;
   const segments = live.map((part) => {
     const share = pct(part.total, total);
     const dash = Math.max(share - gap, 0.6).toFixed(2);
-    const circle = `<circle class="ring__seg tint-${part.color}" cx="18" cy="18" r="15" pathLength="100" stroke-dasharray="${dash} 100" stroke-dashoffset="${(-offset).toFixed(2)}"/>`;
+    const circle = `<circle class="ring__seg tint-${part.color}" cx="18" cy="18" r="14.5" pathLength="100" stroke-dasharray="${dash} 100" stroke-dashoffset="${(-offset).toFixed(2)}"/>`;
     offset += share;
     return circle;
   }).join("");
   return `
-    <span class="ring tint-${color}" role="img" aria-label="${esc(label)}">
-      <svg viewBox="0 0 36 36" aria-hidden="true"><circle class="ring__track" cx="18" cy="18" r="15"/>${segments}</svg>
-      <span class="ring__icon">${icon(iconName, { size: 22 })}</span>
+    <span class="ring" role="img" aria-label="${esc(label)}">
+      <svg viewBox="0 0 36 36" aria-hidden="true"><circle class="ring__track" cx="18" cy="18" r="14.5"/>${segments}</svg>
     </span>`;
 }
 
 /** One total, a ring split into its parts, and each part named with its amount and share. */
-function breakdown({ label, total, iconName, color, parts }) {
+function breakdown({ label, total, parts }) {
   const shares = parts.map((part) => `${part.name} ${formatWholeEuros(part.total)}`).join(", ");
   const rows = parts.map((part) => {
     const inner = `
       <span class="breakdown__dot"></span>
       <span class="breakdown__name">${esc(part.name)}</span>
-      <span class="breakdown__share num">${total > 0 ? `${pct(part.total, total).toFixed(0)}%` : "—"}</span>
+      <span class="breakdown__share">${total > 0 ? `${pct(part.total, total).toFixed(0)}%` : "—"}</span>
       <span class="breakdown__amount num">${formatWholeEuros(part.total)}</span>`;
     // A part with an action opens its details.
     return part.action
-      ? `<button class="breakdown__row breakdown__row--tap tint-${part.color}" data-action="${part.action}">${inner}<span class="breakdown__chev">${icon("chevron-right", { size: 16 })}</span></button>`
+      ? `<button class="breakdown__row breakdown__row--tap tint-${part.color}" data-action="${part.action}">${inner}<span class="nav-row__chev">${icon("chevron-right", { size: 16 })}</span></button>`
       : `<div class="breakdown__row tint-${part.color}">${inner}</div>`;
   }).join("");
+  const figure = formatWholeEuros(total);
   return card({
+    title: label,
+    aside: `<span class="card__figure card__figure--lg num${fitClass(figure)}" data-count-key="year-${esc(label)}" data-count="${total}" data-count-fmt="whole">${euro(figure)}</span>`,
     body: `
-      <div class="breakdown__head">
-        ${ring({ parts, total, iconName, color, label: `${label}: ${shares}` })}
-        <div><span class="breakdown__label">${esc(label)}</span><span class="breakdown__total num" data-count-key="year-${esc(label)}" data-count="${total}" data-count-fmt="whole">${euro(formatWholeEuros(total))}</span></div>
-      </div>
-      <div class="breakdown__rows">${rows}</div>`,
+      <div class="breakdown">
+        ${ring({ parts, total, label: `${label}: ${shares}` })}
+        <div class="breakdown__rows">${rows}</div>
+      </div>`,
   });
 }
 
@@ -68,7 +69,7 @@ function incomeCard(y) {
     [{ name: "Salary", total: y.salary }, ...y.bySource.map((row) => ({ name: row.source.name, total: row.total }))],
     "More sources",
   );
-  return breakdown({ label: "Total income", total: y.income, iconName: "arrow-down-left", color: "c3", parts });
+  return breakdown({ label: "Total income", total: y.income, parts });
 }
 
 function expensesCard(y) {
@@ -76,7 +77,7 @@ function expensesCard(y) {
     { name: "Paid by me", total: y.paidByMe },
     { name: "Paid by parents", total: y.parentsCovered, action: "parents-detail" },
   ]);
-  return breakdown({ label: "Total expenses", total: y.expensesLogged, iconName: "arrow-up-right", color: "c2", parts });
+  return breakdown({ label: "Total expenses", total: y.expensesLogged, parts });
 }
 
 /** Everything my parents paid in a year, month by month, newest month first. */
@@ -101,7 +102,7 @@ function openParentsSheet(year) {
         </div>`;
     }).join("");
     return `
-      <div class="item-summary">${badge("users", "c2", { size: "lg" })}<div><span class="breakdown__label">Paid by parents in ${year}</span><span class="item-summary__value num">${formatMoney(total)}</span></div></div>
+      <div class="item-summary">${badge("users", "c2", { size: "lg" })}<div><span class="item-summary__label">Paid by parents in ${year}</span><span class="item-summary__value num">${euro(formatMoney(total))}</span></div></div>
       ${groups}`;
   };
   openSheet({
@@ -173,7 +174,7 @@ export function render() {
   const y = yearSummary(getState(), ui.year, currentMonthKey());
   const head = switcher({ label: String(ui.year), sub: "Year overview", prevAction: "prev-year", nextAction: "next-year" });
   if (y.activeCount === 0) {
-    return `${head}${card({ body: emptyState({ iconName: "calendar-days", color: "c3", title: `Nothing logged in ${ui.year} yet`, text: "Payments you add will be summed up here." }) })}`;
+    return `${head}${card({ cls: "card--bare", body: emptyState({ iconName: "calendar-days", color: "c3", title: `Nothing logged in ${ui.year} yet`, text: "Payments you add will be summed up here." }) })}`;
   }
   return `
     ${head}

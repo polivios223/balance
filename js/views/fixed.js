@@ -9,7 +9,7 @@ import { openItemEditor } from "../sheets/item-editor.js";
 import { dispatch, getState } from "../store.js";
 import { euro, esc, pct, toast } from "../ui/dom.js";
 import { currentMonthKey, getUI, setUI } from "../ui/nav.js";
-import { badge, card, entryRow, money, switcher } from "../ui/parts.js";
+import { badge, card, entryRow, fitClass, money, navRow, switcher } from "../ui/parts.js";
 import { openSheet } from "../ui/sheet.js";
 import { defaultDateFor } from "./month.js";
 
@@ -30,18 +30,31 @@ function statusText(row) {
   return "Paid by me";
 }
 
+/** Whose colour the status line takes: the payer's once it is paid, none while something is owed. */
+function statusTone(row) {
+  if (row.item.annual === 0 || row.paid === 0) return "";
+  if (row.left > 0) return " is-due";
+  if (row.paidParents > 0 && row.paidMe === 0) return " is-parents";
+  if (row.paidParents > 0) return " is-mixed";
+  return " is-me";
+}
+
+/** A bar says something only while part is unpaid or two payers share the cost. */
+const needsBar = (row) => (row.paid > 0 && row.left > 0) || (row.paidMe > 0 && row.paidParents > 0);
+
 function hero(f, year) {
   const total = Math.max(f.annual, f.paidMe + f.paidParents);
+  const text = formatMoney(f.annual);
   return `
     <section class="hero">
       <span class="hero__label">Total for ${year}</span>
-      <span class="hero__value" data-top="Total" data-count-key="fixed-annual" data-count="${f.annual}">${euro(formatMoney(f.annual))}</span>
-      <span class="hero__note">${formatMoney(f.monthly)} counted in every month</span>
+      <span class="hero__value num${fitClass(text)}" data-top="Total" data-count-key="fixed-annual" data-count="${f.annual}">${euro(text)}</span>
+      <span class="hero__note"><span class="num">${formatMoney(f.monthly)}</span> counted in every month</span>
       ${splitBar(f, total)}
-      <dl class="hero__stats">
-        <div><dt><span class="swatch-key series-1"></span>Paid by me</dt><dd class="num">${formatMoney(f.paidMe)}</dd></div>
-        <div><dt><span class="swatch-key series-2"></span>By parents</dt><dd class="num">${formatMoney(f.paidParents)}</dd></div>
-        <div><dt><span class="swatch-key swatch-key--track"></span>Left</dt><dd class="num">${formatMoney(f.left)}</dd></div>
+      <dl class="hero__pair hero__pair--three">
+        <div><dt><span class="swatch-key series-1"></span>Paid by me</dt><dd class="num">${euro(formatMoney(f.paidMe))}</dd></div>
+        <div><dt><span class="swatch-key series-2"></span>By parents</dt><dd class="num">${euro(formatMoney(f.paidParents))}</dd></div>
+        <div><dt><span class="swatch-key swatch-key--track"></span>Left</dt><dd class="num">${euro(formatMoney(f.left))}</dd></div>
       </dl>
     </section>`;
 }
@@ -56,11 +69,11 @@ function itemRow(row) {
           <span class="cat__name">${esc(row.item.name)}</span>
           ${money(row.item.annual, { cls: "row__value" })}
         </span>
-        ${splitBar(row, total)}
         <span class="fixed-item__bottom">
-          <span>${esc(statusText(row))}</span>
-          <span class="num">${formatMoney(row.monthly)} / month</span>
+          <span class="fixed-item__status${statusTone(row)}">${esc(statusText(row))}</span>
+          <span><span class="num">${formatMoney(row.monthly)}</span>/month</span>
         </span>
+        ${needsBar(row) ? splitBar(row, total) : ""}
       </span>
     </button>`;
 }
@@ -106,8 +119,8 @@ function openItemSheet(year, id) {
         <div class="item-summary">
           ${badge(row.item.icon, row.item.color, { size: "lg" })}
           <div>
-            <div class="item-summary__value num">${formatMoney(row.item.annual)} <span class="muted">a year</span></div>
-            <div class="muted">${formatMoney(row.monthly)} a month · ${esc(statusText(row))}</div>
+            <div class="item-summary__value"><span class="num">${euro(formatMoney(row.item.annual))}</span> <span class="item-summary__unit">a year</span></div>
+            <div class="item-summary__label"><span class="num">${formatMoney(row.monthly)}</span> a month · ${esc(statusText(row))}</div>
           </div>
         </div>
         ${splitBar(row, total)}
@@ -138,23 +151,24 @@ export function render() {
   const { fixedYear: year } = getUI();
   const f = fixedStatus(getState(), year);
   const head = switcher({ label: String(year), sub: "Fixed expenses", prevAction: "prev-fixed-year", nextAction: "next-fixed-year" });
-  const add = `<button class="btn btn--primary btn--block" data-action="add-fixed">${icon("plus", { size: 18 })}<span>Add fixed expense</span></button>`;
+  const add = `<section class="card card--bare">${navRow({ action: "add-fixed", iconName: "plus", plain: true, label: "Add fixed expense" })}</section>`;
   const years = Object.keys(getState().years);
   if (!getState().years[String(year)] && years.length > 0) {
     return `${head}${card({
+      cls: "card--bare",
       body: `<p class="empty">${year} has not been set up yet. It starts with a copy of the nearest year's list, which you can then change.</p>`,
     })}<button class="btn btn--primary btn--block" data-action="start-year">Set up ${year}</button>`;
   }
   if (f.items.length === 0) {
     return `${head}${card({
+      cls: "card--bare",
       body: `<p class="empty">No fixed expenses for ${year}. Add the costs you pay once or a few times a year, such as insurance or car service. Each month will count one twelfth of the total.</p>`,
     })}${add}`;
   }
   return `
     ${head}
     ${hero(f, year)}
-    ${card({ title: "Yearly costs", aside: `<span class="faint">${f.items.length} items</span>`, body: `<div class="fixed-list">${f.items.map(itemRow).join("")}</div>` })}
-    ${add}
+    ${card({ title: "Yearly costs", aside: `<span class="card__count">${f.items.length} ${f.items.length === 1 ? "item" : "items"}</span>`, body: `<div class="fixed-list">${f.items.map(itemRow).join("")}</div>${navRow({ action: "add-fixed", iconName: "plus", plain: true, label: "Add fixed expense" })}` })}
     <p class="footnote">Log a payment when one is made and choose who paid. A payment by your parents still counts as your expense, but leaves your accounts untouched.</p>`;
 }
 
